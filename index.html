@@ -67,16 +67,17 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
 <div id="studentPortal" class="login-overlay hidden">
   <div class="login-card" style="max-width:650px;max-height:90vh;overflow:auto">
     <div class="toolbar" style="justify-content:space-between">
-      <h2>Student Results Portal</h2><button id="studentPortalLogout" type="button" class="danger">Log out</button>
+      <h2>Student Results Portal</h2><div class="toolbar"><button id="openPasswordSettings" type="button">Change password</button><button id="studentPortalLogout" type="button" class="danger">Log out</button></div>
     </div>
     <p id="portalStudentWelcome" class="hint"></p>
     <section id="studentPasswordChangePanel" class="hidden" style="margin:12px 0">
-      <h3>Change your temporary password</h3>
-      <p class="hint">For your account security, create a new password before viewing your results.</p>
+      <h3>Change your password</h3>
+      <p class="hint">You can change your password whenever you want. Your results remain available while this panel is open.</p>
       <form id="studentPasswordChangeForm">
+        <label for="studentCurrentPassword">Current password</label><input id="studentCurrentPassword" type="password" minlength="8" maxlength="72" autocomplete="current-password" required>
         <label for="studentNewPassword">New password</label><input id="studentNewPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
         <label for="studentConfirmPassword">Confirm new password</label><input id="studentConfirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
-        <button id="studentPasswordChangeButton" type="submit">Save new password</button>
+        <div class="toolbar"><button id="studentPasswordChangeButton" type="submit">Save new password</button><button id="closePasswordSettings" type="button" style="background:#475569">Cancel</button></div>
         <p id="studentPasswordChangeMessage" aria-live="polite"></p>
       </form>
     </section>
@@ -517,10 +518,10 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     $('studentPortal').classList.remove('hidden');
     $('portalStudentWelcome').textContent = 'Welcome, ' + data.student.full_name + ' · Student ID: ' + data.student.student_code;
     renderStudentPortalMarks(data.marks);
-    const mustChange = data.must_change_password === true;
-    $('studentPasswordChangePanel').classList.toggle('hidden', !mustChange);
-    $('studentPortalResults').classList.toggle('hidden', mustChange);
-    $('studentPasswordChangeMessage').textContent = mustChange ? 'You must change your temporary password to continue.' : '';
+    // Password changes are optional. Students can view results immediately.
+    $('studentPasswordChangePanel').classList.add('hidden');
+    $('studentPortalResults').classList.remove('hidden');
+    $('studentPasswordChangeMessage').textContent = '';
     $('studentLoginForm').reset();
   } catch (error) {
     console.error('Student portal login failed:', error.message);
@@ -533,6 +534,7 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
 
 $('studentPasswordChangeForm').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const currentPassword = $('studentCurrentPassword').value;
   const newPassword = $('studentNewPassword').value;
   const confirmation = $('studentConfirmPassword').value;
   const button = $('studentPasswordChangeButton');
@@ -553,7 +555,7 @@ $('studentPasswordChangeForm').addEventListener('submit', async (event) => {
   try {
     const { data, error } = await supabaseClient.rpc('student_portal_change_password', {
       p_student_code: studentPortalStudentCode,
-      p_current_password: studentPortalCurrentPassword,
+      p_current_password: currentPassword,
       p_new_password: newPassword
     });
     if (error) throw error;
@@ -561,7 +563,7 @@ $('studentPasswordChangeForm').addEventListener('submit', async (event) => {
       $('studentPasswordChangeMessage').textContent = data?.message || 'Password could not be changed.';
       return;
     }
-    studentPortalCurrentPassword = null;
+    studentPortalCurrentPassword = newPassword;
     $('studentPasswordChangeForm').reset();
     $('studentPasswordChangePanel').classList.add('hidden');
     $('studentPortalResults').classList.remove('hidden');
@@ -572,6 +574,15 @@ $('studentPasswordChangeForm').addEventListener('submit', async (event) => {
   } finally {
     button.disabled = false; button.textContent = 'Save new password';
   }
+});
+$('openPasswordSettings').addEventListener('click', () => {
+  $('studentPasswordChangePanel').classList.remove('hidden');
+  $('studentPasswordChangeMessage').textContent = '';
+});
+$('closePasswordSettings').addEventListener('click', () => {
+  $('studentPasswordChangePanel').classList.add('hidden');
+  $('studentPasswordChangeForm').reset();
+  $('studentPasswordChangeMessage').textContent = '';
 });
 $('studentPortalLogout').addEventListener('click', () => {
   studentPortalStudentCode = null;
