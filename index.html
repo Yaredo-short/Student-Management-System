@@ -81,7 +81,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
 </div>
 
 <main id="appMain" class="wrap hidden">
-  <div class="notice"><strong>Storage notice:</strong> Student records are now loaded from Supabase. Attendance and marks in this version are still stored in this browser only. Do not enter sensitive student information until all database tables and RLS policies have been fully tested.</div>
+  <div class="notice"><strong>Storage notice:</strong> Student records and examination marks are saved in Supabase. Attendance is currently stored in this browser only.</div>
   <div class="stats">
     <div class="card stat">Registered students<strong id="totalStudents">0</strong></div>
     <div class="card stat">Attendance records<strong id="totalAttendance">0</strong></div>
@@ -415,7 +415,7 @@ $('marksForm').addEventListener('submit', async (event) => {
   try {
     const { error } = await supabaseClient.from('student_marks').upsert({
       student_id: student.dbId, academic_year: '2019 E.C.', semester: 1,
-      module1: m1, module2: m2, module3: m3, weighted_total: Number(total.toFixed(2)),
+      module1: m1, module2: m2, module3: m3,
       entered_by: currentProfile.id, updated_at: new Date().toISOString()
     }, { onConflict: 'student_id,academic_year,semester' });
     if (error) throw error;
