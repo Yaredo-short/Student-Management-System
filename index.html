@@ -102,6 +102,15 @@ th,td{overflow-wrap:anywhere}
   th,td{font-size:13px;padding:8px}
   .page-footer{font-size:12px;padding:12px;margin-top:12px}
 }
+@media print{
+  body{background:#fff!important}
+  body *{visibility:hidden!important}
+  #studentReportCard,#studentReportCard *{visibility:visible!important}
+  #studentReportCard{display:block!important;position:absolute;left:0;top:0;width:100%;margin:0;border:0;box-shadow:none;padding:20px}
+  #studentReportCard button{display:none!important}
+  #studentReportCard table{min-width:0!important;display:table!important;white-space:normal!important}
+  #studentReportCard th,#studentReportCard td{font-size:12px;padding:8px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 
@@ -217,6 +226,28 @@ th,td{overflow-wrap:anywhere}
           <tbody id="portalAttendanceRows"><tr><td colspan="2" class="empty">Loading attendance...</td></tr></tbody>
         </table></div>
         <p id="portalAttendanceMessage" class="hint" aria-live="polite"></p>
+      </section>
+      <section id="studentReportCard" style="margin-top:16px">
+        <div class="toolbar" style="justify-content:space-between">
+          <h3>My Student Report Card</h3>
+          <button id="printStudentReport" type="button">Print / Save PDF</button>
+        </div>
+        <p class="hint">Official marks and attendance recorded in the school system.</p>
+        <div class="student-profile-grid" style="margin:12px 0">
+          <div><small>Student</small><strong id="reportStudentName">—</strong></div>
+          <div><small>Student ID</small><strong id="reportStudentCode">—</strong></div>
+          <div><small>Grade / Section</small><strong id="reportStudentClass">—</strong></div>
+          <div><small>Academic year</small><strong id="reportStudentYear">—</strong></div>
+          <div><small>Attendance rate</small><strong id="reportAttendanceRate">0%</strong></div>
+          <div><small>Days recorded</small><strong id="reportAttendanceDays">0</strong></div>
+        </div>
+        <h4>Academic performance</h4>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Year</th><th>Semester</th><th>Module 1 (55%)</th><th>Module 2 (34%)</th><th>Module 3 (11%)</th><th>Weighted total</th><th>Performance</th></tr></thead>
+          <tbody id="reportMarksRows"><tr><td colspan="7" class="empty">No marks available.</td></tr></tbody>
+        </table></div>
+        <p class="hint">Performance labels are indicative: 80–100 Excellent, 60–79.99 Good, 50–59.99 Satisfactory, below 50 Needs improvement. A total is shown only when all three module marks are entered.</p>
+        <p style="text-align:center;margin-top:24px;font-size:12px;color:#64748b">Hidase Lideta Secondary School · © 2026 YaredTilaye</p>
       </section>
     </div>
   </div>
@@ -712,6 +743,37 @@ $('loginRole').addEventListener('change', () => {
 
 let studentPortalStudentCode = null;
 let studentPortalCurrentPassword = null;
+let studentPortalCurrentStudent = null;
+let studentPortalCurrentMarks = [];
+let studentPortalCurrentAttendance = {};
+
+function performanceLabel(total) {
+  if (total == null || !Number.isFinite(Number(total))) return 'Pending';
+  const score = Number(total);
+  if (score >= 80) return 'Excellent';
+  if (score >= 60) return 'Good';
+  if (score >= 50) return 'Satisfactory';
+  return 'Needs improvement';
+}
+function renderStudentReportCard() {
+  const student = studentPortalCurrentStudent || {};
+  const marksData = Array.isArray(studentPortalCurrentMarks) ? studentPortalCurrentMarks : [];
+  const attendanceData = studentPortalCurrentAttendance || {};
+  $('reportStudentName').textContent = student.full_name || '—';
+  $('reportStudentCode').textContent = student.student_code || '—';
+  $('reportStudentClass').textContent = student.grade ? 'Grade ' + student.grade + ' · ' + (student.section || '—') : 'Not assigned';
+  $('reportStudentYear').textContent = student.academic_year || '—';
+  $('reportAttendanceRate').textContent = (attendanceData.attendance_percentage ?? 0) + '%';
+  $('reportAttendanceDays').textContent = attendanceData.total ?? 0;
+  $('reportMarksRows').innerHTML = marksData.length ? marksData.map((m) =>
+    '<tr><td>' + esc(m.academic_year) + '</td><td>' + esc(m.semester) +
+    '</td><td>' + (m.module1 == null ? '—' : Number(m.module1).toFixed(2)) +
+    '</td><td>' + (m.module2 == null ? '—' : Number(m.module2).toFixed(2)) +
+    '</td><td>' + (m.module3 == null ? '—' : Number(m.module3).toFixed(2)) +
+    '</td><td><b>' + (m.weighted_total == null ? 'Pending' : Number(m.weighted_total).toFixed(2) + ' / 100') +
+    '</b></td><td>' + performanceLabel(m.weighted_total) + '</td></tr>'
+  ).join('') : '<tr><td colspan="7" class="empty">No marks have been published yet.</td></tr>';
+}
 
 function renderStudentPortalMarks(marksData) {
   const rows = Array.isArray(marksData) ? marksData : [];
@@ -736,6 +798,7 @@ async function loadStudentPortalAttendance() {
     if (error) throw error;
     if (!data || data.ok !== true) throw new Error(data?.message || 'Could not verify student login.');
     const summary = data.summary || {};
+    studentPortalCurrentAttendance = summary;
     $('portalPresentCount').textContent = summary.present ?? 0;
     $('portalAbsentCount').textContent = summary.absent ?? 0;
     $('portalLateCount').textContent = summary.late ?? 0;
@@ -744,6 +807,7 @@ async function loadStudentPortalAttendance() {
     $('portalAttendanceRows').innerHTML = rows.length
       ? rows.map(record => '<tr><td>' + esc(record.date) + '</td><td>' + esc(record.status) + '</td></tr>').join('')
       : '<tr><td colspan="2" class="empty">No attendance records have been saved for you yet.</td></tr>';
+    renderStudentReportCard();
   } catch (error) {
     console.error('Student attendance history failed:', error.message);
     $('portalAttendanceRows').innerHTML = '<tr><td colspan="2" class="empty">Attendance history is temporarily unavailable.</td></tr>';
@@ -770,6 +834,9 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     }
     studentPortalStudentCode = data.student.student_code;
     studentPortalCurrentPassword = password;
+    studentPortalCurrentStudent = data.student;
+    studentPortalCurrentMarks = Array.isArray(data.marks) ? data.marks : [];
+    studentPortalCurrentAttendance = {};
     $('loginOverlay').classList.add('hidden');
     $('studentPortal').classList.remove('hidden');
     $('portalStudentEmoji').textContent = studentEmoji(data.student.student_code);
@@ -845,8 +912,16 @@ $('closePasswordSettings').addEventListener('click', () => {
   $('studentPasswordChangeForm').reset();
   $('studentPasswordChangeMessage').textContent = '';
 });
+$('printStudentReport').addEventListener('click', () => {
+  renderStudentReportCard();
+  window.print();
+});
 $('studentPortalLogout').addEventListener('click', () => {
   studentPortalStudentCode = null;
+  studentPortalCurrentPassword = null;
+  studentPortalCurrentStudent = null;
+  studentPortalCurrentMarks = [];
+  studentPortalCurrentAttendance = {};
   studentPortalCurrentPassword = null;
   $('studentPortal').classList.add('hidden');
   $('portalAttendanceRows').innerHTML = '<tr><td colspan="2" class="empty">Please log in to view attendance.</td></tr>';
