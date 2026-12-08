@@ -33,6 +33,71 @@ th,td{text-align:left;border-bottom:1px solid #e5eaf1;padding:9px;font-size:14px
 th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
 .page-footer{background:#12356b;color:#fff;text-align:center;padding:14px;margin:18px auto 0;font-size:13px;width:100%;max-width:900px;border-radius:8px}.password-field{display:flex;align-items:center;gap:7px}.password-field input{flex:1;min-width:0}.password-field button{width:auto;white-space:nowrap;padding:9px 12px;margin-bottom:12px;background:#475569}.hidden{display:none!important}
 @media(max-width:700px){.login-layout{grid-template-columns:1fr;max-width:440px;gap:14px}.login-overlay{align-items:flex-start;overflow-y:auto;padding:14px}.login-card{padding:20px}}@media(max-width:600px){.wrap{padding:12px}header h1{font-size:19px}table{display:block;overflow-x:auto;white-space:nowrap}}
+
+/* Responsive layout for phones, tablets, and desktop */
+html{width:100%;min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-width:320px;min-height:100vh;overflow-x:hidden}
+img,svg,video,canvas{max-width:100%;height:auto}
+.wrap,header .head{width:100%;min-width:0}
+header{padding:clamp(14px,3vw,22px)}
+header .head{align-items:center}
+header .toolbar{justify-content:flex-end}
+main{min-width:0}
+.card,section{min-width:0}
+form.data-form>*{min-width:0}
+input,select,button{font:inherit}
+input,select{max-width:100%;min-height:42px}
+button{min-height:40px;touch-action:manipulation}
+.tabs{align-items:stretch}
+.tabs button{flex:0 1 auto}
+.toolbar{min-width:0}
+.toolbar button{max-width:100%}
+table{min-width:560px}
+th,td{overflow-wrap:anywhere}
+.page-footer{flex-shrink:0}
+.login-overlay{overflow-y:auto;overscroll-behavior:contain}
+.login-card{min-width:0}
+#studentPortal .login-card{width:100%}
+.password-field{min-width:0}
+.password-field input{width:100%}
+@media(max-width:760px){
+  .wrap{padding:14px}
+  header .head{align-items:flex-start}
+  header .head>div{width:100%}
+  header .toolbar{justify-content:flex-start}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  form.data-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tabs button{padding:10px 6px;font-size:14px}
+  .login-overlay{justify-content:flex-start}
+  .login-card{max-width:100%;padding:20px}
+  #studentPortal .login-card{max-height:none;overflow:visible}
+  #studentPortal .toolbar{align-items:stretch}
+  #studentPortal .toolbar button{white-space:normal}
+}
+@media(max-width:480px){
+  .wrap{padding:10px}
+  header{padding:14px 12px}
+  header h1{font-size:18px;line-height:1.3}
+  header p{font-size:12px;line-height:1.4}
+  .stats{grid-template-columns:1fr 1fr;gap:8px}
+  .card,section{padding:12px;border-radius:10px}
+  .stat strong{font-size:23px}
+  form.data-form{grid-template-columns:1fr;gap:2px}
+  .tabs{gap:6px;margin:12px 0}
+  .tabs button{font-size:13px;padding:10px 4px}
+  .toolbar{gap:7px}
+  .toolbar button{flex:1 1 auto}
+  .login-overlay{padding:10px}
+  .login-card{padding:16px}
+  .login-card h2{font-size:20px}
+  #studentPortal .toolbar{flex-direction:column}
+  #studentPortal .toolbar button{width:100%}
+  th,td{font-size:13px;padding:8px}
+  .page-footer{font-size:12px;padding:12px;margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
 </style>
 </head>
 <body>
