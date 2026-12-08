@@ -33,7 +33,7 @@ form.data-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1
 .profile-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .student-emoji{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;background:#eef4ff;font-size:22px}
 .student-profile-emoji{font-size:44px;display:inline-flex;width:64px;height:64px;align-items:center;justify-content:center;border-radius:50%;background:#eef4ff;border:2px solid #dbeafe;margin-right:10px}
-.student-profile-card{display:flex;align-items:center;gap:14px;padding:16px;margin:14px 0;background:#f8fbff;border:1px solid #dbeafe;border-radius:14px}.student-profile-details{min-width:0;flex:1}.student-profile-details h3{margin:0 0 12px;color:#12356b}.student-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.student-profile-grid div{padding:9px;background:#fff;border:1px solid #e5edf8;border-radius:9px;min-width:0}.student-profile-grid small{display:block;color:#64748b;font-size:11px;margin-bottom:4px}.student-profile-grid strong{display:block;font-size:13px;overflow-wrap:anywhere}@media(max-width:480px){.student-profile-card{align-items:flex-start;padding:12px;gap:10px}.student-profile-emoji{width:52px;height:52px;font-size:34px;flex:0 0 52px}.student-profile-grid{grid-template-columns:1fr 1fr}.student-profile-grid div:last-child{grid-column:1/-1}}
+.student-profile-card{display:flex;align-items:center;gap:14px;padding:16px;margin:14px 0;background:#f8fbff;border:1px solid #dbeafe;border-radius:14px}.student-profile-details{min-width:0;flex:1}.student-profile-details h3{margin:0 0 12px;color:#12356b}.student-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.student-profile-grid div{padding:9px;background:#fff;border:1px solid #e5edf8;border-radius:9px;min-width:0}.student-profile-grid small{display:block;color:#64748b;font-size:11px;margin-bottom:4px}.student-profile-grid strong{display:block;font-size:13px;overflow-wrap:anywhere}.attendance-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.attendance-summary div{background:#f8fbff;border:1px solid #e5edf8;border-radius:9px;padding:10px}.attendance-summary strong{display:block;color:#12356b;font-size:20px}.attendance-summary small{color:#64748b;font-size:11px}.attendance-table-wrap{overflow-x:auto}@media(max-width:480px){.attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.student-profile-card{align-items:flex-start;padding:12px;gap:10px}.student-profile-emoji{width:52px;height:52px;font-size:34px;flex:0 0 52px}.student-profile-grid{grid-template-columns:1fr 1fr}.student-profile-grid div:last-child{grid-column:1/-1}}
 table{width:100%;border-collapse:collapse;margin-top:12px}
 th,td{text-align:left;border-bottom:1px solid #e5eaf1;padding:9px;font-size:14px}
 th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
@@ -202,6 +202,22 @@ th,td{overflow-wrap:anywhere}
         <tbody id="portalMarksRows"></tbody>
       </table></div>
       <p id="portalMarksMessage" class="hint"></p>
+      <section id="studentPortalAttendance" style="margin-top:16px">
+        <h3>My attendance history</h3>
+        <p class="hint">Your attendance records saved by your teacher.</p>
+        <div class="attendance-summary">
+          <div><strong id="portalPresentCount">0</strong><small>Present</small></div>
+          <div><strong id="portalAbsentCount">0</strong><small>Absent</small></div>
+          <div><strong id="portalLateCount">0</strong><small>Late</small></div>
+          <div><strong id="portalAttendancePercent">0%</strong><small>Attendance rate*</small></div>
+        </div>
+        <p class="hint">*Present and Late count as attended days.</p>
+        <div class="attendance-table-wrap"><table>
+          <thead><tr><th>Date</th><th>Status</th></tr></thead>
+          <tbody id="portalAttendanceRows"><tr><td colspan="2" class="empty">Loading attendance...</td></tr></tbody>
+        </table></div>
+        <p id="portalAttendanceMessage" class="hint" aria-live="polite"></p>
+      </section>
     </div>
   </div>
   <footer class="page-footer">© 2026 YaredTilaye. All rights reserved.</footer>
@@ -708,6 +724,33 @@ function renderStudentPortalMarks(marksData) {
   $('portalMarksMessage').textContent = '';
 }
 
+async function loadStudentPortalAttendance() {
+  $('portalAttendanceRows').innerHTML = '<tr><td colspan="2" class="empty">Loading attendance...</td></tr>';
+  $('portalAttendanceMessage').textContent = '';
+  if (!studentPortalStudentCode || !studentPortalCurrentPassword) return;
+  try {
+    const { data, error } = await supabaseClient.rpc('student_portal_attendance', {
+      p_student_code: studentPortalStudentCode,
+      p_password: studentPortalCurrentPassword
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error(data?.message || 'Could not verify student login.');
+    const summary = data.summary || {};
+    $('portalPresentCount').textContent = summary.present ?? 0;
+    $('portalAbsentCount').textContent = summary.absent ?? 0;
+    $('portalLateCount').textContent = summary.late ?? 0;
+    $('portalAttendancePercent').textContent = (summary.attendance_percentage ?? 0) + '%';
+    const rows = Array.isArray(data.records) ? data.records : [];
+    $('portalAttendanceRows').innerHTML = rows.length
+      ? rows.map(record => '<tr><td>' + esc(record.date) + '</td><td>' + esc(record.status) + '</td></tr>').join('')
+      : '<tr><td colspan="2" class="empty">No attendance records have been saved for you yet.</td></tr>';
+  } catch (error) {
+    console.error('Student attendance history failed:', error.message);
+    $('portalAttendanceRows').innerHTML = '<tr><td colspan="2" class="empty">Attendance history is temporarily unavailable.</td></tr>';
+    $('portalAttendanceMessage').textContent = 'Please log out and sign in again if this continues.';
+  }
+}
+
 $('studentLoginForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = $('studentLoginButton');
@@ -735,6 +778,7 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     $('portalStudentClass').textContent = data.student.grade ? 'Grade ' + data.student.grade + ' · ' + (data.student.section || '—') : 'Not assigned';
     $('portalStudentYear').textContent = data.student.academic_year || '—';
     renderStudentPortalMarks(data.marks);
+    await loadStudentPortalAttendance();
     // Password changes are optional. Students can view results immediately.
     $('studentPasswordChangePanel').classList.add('hidden');
     $('studentPortalResults').classList.remove('hidden');
@@ -805,6 +849,7 @@ $('studentPortalLogout').addEventListener('click', () => {
   studentPortalStudentCode = null;
   studentPortalCurrentPassword = null;
   $('studentPortal').classList.add('hidden');
+  $('portalAttendanceRows').innerHTML = '<tr><td colspan="2" class="empty">Please log in to view attendance.</td></tr>';
   $('studentPasswordChangeForm').reset();
   $('studentPasswordChangePanel').classList.add('hidden');
   $('studentPortalResults').classList.remove('hidden');
