@@ -43,25 +43,26 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
 
 <div id="loginOverlay" class="login-overlay"><div class="login-card">
   <h2>Hidase Lideta School Login</h2>
-  <p class="hint">Choose your account type to continue to the correct school portal.</p>
-  <label for="loginRole">Login as</label>
-  <select id="loginRole" onchange="const studentMode=this.value==='student';document.getElementById('loginForm').classList.toggle('hidden',studentMode);document.getElementById('studentLoginForm').classList.toggle('hidden',!studentMode);document.getElementById('loginMessage').textContent='';document.getElementById('studentLoginMessage').textContent='';">
-    <option value="staff">Admin / Teacher</option>
-    <option value="student">Student</option>
-  </select>
-  <form id="loginForm">
-    <p class="hint">Administrators and teachers: sign in with your registered email and password.</p>
-    <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required>
-    <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
-    <button id="loginButton" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p>
-  </form>
-  <form id="studentLoginForm" class="hidden">
+  <p class="hint">Use the correct login section below. Both portals are available on this page.</p>
+  <section style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
+    <h3 style="margin:0 0 8px;color:#12356b">Admin / Teacher Login</h3>
+    <p class="hint">Sign in with your registered staff email and password.</p>
+    <form id="loginForm">
+      <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required>
+      <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+      <button id="loginButton" type="submit">Admin / Teacher Login</button><p id="loginMessage" aria-live="polite"></p>
+    </form>
+  </section>
+  <section style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
+    <h3 style="margin:0 0 8px;color:#12356b">Student Login</h3>
     <p class="hint">Students: sign in with your Student ID and password.</p>
-    <label for="portalStudentId">Student ID</label><input id="portalStudentId" autocomplete="username" required>
-    <label for="portalStudentPassword">Password</label><input id="portalStudentPassword" type="password" autocomplete="current-password" required>
-    <button id="studentLoginButton" type="submit">Student login</button>
-    <p id="studentLoginMessage" aria-live="polite"></p>
-  </form>
+    <form id="studentLoginForm">
+      <label for="portalStudentId">Student ID</label><input id="portalStudentId" autocomplete="username" required>
+      <label for="portalStudentPassword">Password</label><input id="portalStudentPassword" type="password" autocomplete="current-password" required>
+      <button id="studentLoginButton" type="submit">Student Login</button>
+      <p id="studentLoginMessage" aria-live="polite"></p>
+    </form>
+  </section>
 </div></div>
 
 <div id="studentPortal" class="login-overlay hidden">
@@ -505,17 +506,7 @@ $('marksRows').addEventListener('click', async (event) => {
   render();
 });
 
-function setLoginRole() {
-  const studentMode = $('loginRole').value === 'student';
-  $('loginForm').classList.toggle('hidden', studentMode);
-  $('studentLoginForm').classList.toggle('hidden', !studentMode);
-  $('loginForm').querySelectorAll('input,button').forEach((el) => { el.disabled = studentMode; });
-  $('studentLoginForm').querySelectorAll('input,button').forEach((el) => { el.disabled = !studentMode; });
-  $('loginMessage').textContent = '';
-  $('studentLoginMessage').textContent = '';
-}
-$('loginRole').addEventListener('change', setLoginRole);
-setLoginRole();
+// Both login forms remain visible and independent; no role selector JavaScript is needed.
 
 let studentPortalStudentCode = null;
 let studentPortalCurrentPassword = null;
@@ -561,7 +552,7 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     $('studentLoginForm').reset();
   } catch (error) {
     console.error('Student portal login failed:', error.message);
-    $('studentLoginMessage').textContent = 'Could not sign in right now. Please try again later.';
+    $('studentLoginMessage').textContent = 'Login failed: ' + (error.message || 'Please check the Student ID and password.');
   } finally {
     button.disabled = false; button.textContent = 'Student login';
     $('portalStudentPassword').value = '';
@@ -641,7 +632,7 @@ $('loginForm').addEventListener('submit', async (event) => {
     await loadProfile(data.session);
   } catch (error) {
     console.error('Login failed:', error.message);
-    showLogin('Login failed. Check your email and password, then try again.');
+    $('loginMessage').textContent = 'Login failed: ' + (error.message || 'Please check your email and password.');
   } finally {
     $('loginButton').disabled = false; $('loginButton').textContent = 'Login'; $('loginPassword').value = '';
   }
