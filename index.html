@@ -56,11 +56,10 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
     <button id="loginButton" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p>
   </form>
   <form id="studentLoginForm" class="hidden">
-    <p class="hint">Students: use your Student ID, registered full name, and 6-digit PIN.</p>
+    <p class="hint">Students: sign in with your Student ID and password.</p>
     <label for="portalStudentId">Student ID</label><input id="portalStudentId" autocomplete="username" required>
-    <label for="portalStudentName">Full name</label><input id="portalStudentName" autocomplete="name" required>
-    <label for="portalStudentPin">6-digit PIN</label><input id="portalStudentPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required>
-    <button id="studentLoginButton" type="submit">View my results</button>
+    <label for="portalStudentPassword">Password</label><input id="portalStudentPassword" type="password" autocomplete="current-password" required>
+    <button id="studentLoginButton" type="submit">Student login</button>
     <p id="studentLoginMessage" aria-live="polite"></p>
   </form>
 </div></div>
@@ -71,12 +70,24 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
       <h2>Student Results Portal</h2><button id="studentPortalLogout" type="button" class="danger">Log out</button>
     </div>
     <p id="portalStudentWelcome" class="hint"></p>
-    <h3>My examination results</h3>
-    <div style="overflow-x:auto"><table>
-      <thead><tr><th>Academic year</th><th>Semester</th><th>Module 1 (55%)</th><th>Module 2 (34%)</th><th>Module 3 (11%)</th><th>Weighted total / 100</th></tr></thead>
-      <tbody id="portalMarksRows"></tbody>
-    </table></div>
-    <p id="portalMarksMessage" class="hint"></p>
+    <section id="studentPasswordChangePanel" class="hidden" style="margin:12px 0">
+      <h3>Change your temporary password</h3>
+      <p class="hint">For your account security, create a new password before viewing your results.</p>
+      <form id="studentPasswordChangeForm">
+        <label for="studentNewPassword">New password</label><input id="studentNewPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+        <label for="studentConfirmPassword">Confirm new password</label><input id="studentConfirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+        <button id="studentPasswordChangeButton" type="submit">Save new password</button>
+        <p id="studentPasswordChangeMessage" aria-live="polite"></p>
+      </form>
+    </section>
+    <div id="studentPortalResults">
+      <h3>My examination results</h3>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Academic year</th><th>Semester</th><th>Module 1 (55%)</th><th>Module 2 (34%)</th><th>Module 3 (11%)</th><th>Weighted total / 100</th></tr></thead>
+        <tbody id="portalMarksRows"></tbody>
+      </table></div>
+      <p id="portalMarksMessage" class="hint"></p>
+    </div>
   </div>
 </div>
 
@@ -101,7 +112,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
         <div><label for="studentName">Student full name</label><input id="studentName" required></div>
         <div><label for="classId">Class</label><select id="classId" required><option value="">Loading classes...</option></select></div>
         <div><label for="studentId">Student ID / Code</label><input id="studentId" required></div>
-        <div><label for="studentInitialPin">Initial student PIN (6 digits)</label><input id="studentInitialPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+        <div><label for="studentInitialPin">Initial student password</label><input id="studentInitialPin" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
         <div style="align-self:end"><button id="addStudentButton" type="submit">Add student</button></div>
       </form>
       <p id="studentFormMessage" class="hint" aria-live="polite"></p>
@@ -342,8 +353,8 @@ $('studentForm').addEventListener('submit', async (event) => {
   const studentCode = $('studentId').value.trim();
   const fullName = $('studentName').value.trim();
   const classId = $('classId').value;
-  const initialPin = $('studentInitialPin').value.trim();
-  if (!studentCode || !fullName || !classId || !/^[0-9]{6}$/.test(initialPin)) return alert('Enter the student name, student ID, class, and a 6-digit initial PIN.');
+  const initialPassword = $('studentInitialPin').value;
+  if (!studentCode || !fullName || !classId || initialPassword.length < 8 || initialPassword.length > 72) return alert('Enter the student name, student ID, class, and an initial password of at least 8 characters.');
   if (students.some((student) => student.id.toLowerCase() === studentCode.toLowerCase())) {
     return alert('That student ID already exists.');
   }
@@ -357,14 +368,14 @@ $('studentForm').addEventListener('submit', async (event) => {
       class_id: classId
     });
     if (error) throw error;
-    const { data: pinResult, error: pinError } = await supabaseClient.rpc('student_portal_set_pin', {
+    const { data: passwordResult, error: passwordError } = await supabaseClient.rpc('student_portal_set_password', {
       p_student_code: studentCode,
-      p_pin: initialPin
+      p_password: initialPassword
     });
-    if (pinError || !pinResult?.ok) {
-      $('studentFormMessage').textContent = 'Student was registered, but PIN setup failed. Ask the administrator to set the PIN again.';
+    if (passwordError || !passwordResult?.ok) {
+      $('studentFormMessage').textContent = 'Student was registered, but password setup failed. Ask the administrator to set the password again.';
     } else {
-      $('studentFormMessage').textContent = 'Student and initial portal PIN saved. Give the Student ID and PIN privately to the student.';
+      $('studentFormMessage').textContent = 'Student and temporary password saved. Give the Student ID and password privately; the student must change it at first login.';
     }
     $('studentForm').reset();
     await loadStudents();
@@ -469,44 +480,106 @@ function setLoginRole() {
 $('loginRole').addEventListener('change', setLoginRole);
 setLoginRole();
 
+let studentPortalStudentCode = null;
+let studentPortalCurrentPassword = null;
+
+function renderStudentPortalMarks(marksData) {
+  const rows = Array.isArray(marksData) ? marksData : [];
+  $('portalMarksRows').innerHTML = rows.length ? rows.map((m) =>
+    '<tr><td>' + esc(m.academic_year) + '</td><td>' + esc(m.semester) +
+    '</td><td>' + (m.module1 == null ? '—' : Number(m.module1).toFixed(2)) + '</td><td>' + (m.module2 == null ? '—' : Number(m.module2).toFixed(2)) +
+    '</td><td>' + (m.module3 == null ? '—' : Number(m.module3).toFixed(2)) + '</td><td><b>' +
+    (m.weighted_total == null ? 'Pending (' + [m.module1,m.module2,m.module3].filter(v => v != null).length + '/3)' : Number(m.weighted_total).toFixed(2)) + '</b></td></tr>'
+  ).join('') : '<tr><td colspan="6" class="empty">No published results are available yet.</td></tr>';
+  $('portalMarksMessage').textContent = 'These results are retrieved securely for your student account.';
+}
+
 $('studentLoginForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = $('studentLoginButton');
   button.disabled = true; button.textContent = 'Checking...';
   $('studentLoginMessage').textContent = '';
+  const studentCode = $('portalStudentId').value.trim();
+  const password = $('portalStudentPassword').value;
   try {
     const { data, error } = await supabaseClient.rpc('student_portal_login', {
-      p_student_code: $('portalStudentId').value.trim(),
-      p_full_name: $('portalStudentName').value.trim(),
-      p_pin: $('portalStudentPin').value.trim()
+      p_student_code: studentCode,
+      p_password: password
     });
     if (error) throw error;
     if (!data || data.ok !== true) {
       $('studentLoginMessage').textContent = data?.message || 'Login failed. Check your details.';
       return;
     }
+    studentPortalStudentCode = data.student.student_code;
+    studentPortalCurrentPassword = password;
     $('loginOverlay').classList.add('hidden');
     $('studentPortal').classList.remove('hidden');
     $('portalStudentWelcome').textContent = 'Welcome, ' + data.student.full_name + ' · Student ID: ' + data.student.student_code;
-    const rows = Array.isArray(data.marks) ? data.marks : [];
-    $('portalMarksRows').innerHTML = rows.length ? rows.map((m) =>
-      '<tr><td>' + esc(m.academic_year) + '</td><td>' + esc(m.semester) +
-      '</td><td>' + (m.module1 == null ? '—' : Number(m.module1).toFixed(2)) + '</td><td>' + (m.module2 == null ? '—' : Number(m.module2).toFixed(2)) +
-      '</td><td>' + (m.module3 == null ? '—' : Number(m.module3).toFixed(2)) + '</td><td><b>' +
-      (m.weighted_total == null ? 'Pending (' + [m.module1,m.module2,m.module3].filter(v => v != null).length + '/3)' : Number(m.weighted_total).toFixed(2)) + '</b></td></tr>'
-    ).join('') : '<tr><td colspan="6" class="empty">No published results are available yet.</td></tr>';
-    $('portalMarksMessage').textContent = 'These results are retrieved securely for your student account.';
+    renderStudentPortalMarks(data.marks);
+    const mustChange = data.must_change_password === true;
+    $('studentPasswordChangePanel').classList.toggle('hidden', !mustChange);
+    $('studentPortalResults').classList.toggle('hidden', mustChange);
+    $('studentPasswordChangeMessage').textContent = mustChange ? 'You must change your temporary password to continue.' : '';
     $('studentLoginForm').reset();
   } catch (error) {
     console.error('Student portal login failed:', error.message);
     $('studentLoginMessage').textContent = 'Could not sign in right now. Please try again later.';
   } finally {
-    button.disabled = false; button.textContent = 'View my results';
-    $('portalStudentPin').value = '';
+    button.disabled = false; button.textContent = 'Student login';
+    $('portalStudentPassword').value = '';
+  }
+});
+
+$('studentPasswordChangeForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const newPassword = $('studentNewPassword').value;
+  const confirmation = $('studentConfirmPassword').value;
+  const button = $('studentPasswordChangeButton');
+  $('studentPasswordChangeMessage').textContent = '';
+  if (newPassword.length < 8 || newPassword.length > 72) {
+    $('studentPasswordChangeMessage').textContent = 'Use a password between 8 and 72 characters.';
+    return;
+  }
+  if (newPassword !== confirmation) {
+    $('studentPasswordChangeMessage').textContent = 'The new passwords do not match.';
+    return;
+  }
+  if (!studentPortalStudentCode || !studentPortalCurrentPassword) {
+    $('studentPasswordChangeMessage').textContent = 'Please log in again before changing your password.';
+    return;
+  }
+  button.disabled = true; button.textContent = 'Saving...';
+  try {
+    const { data, error } = await supabaseClient.rpc('student_portal_change_password', {
+      p_student_code: studentPortalStudentCode,
+      p_current_password: studentPortalCurrentPassword,
+      p_new_password: newPassword
+    });
+    if (error) throw error;
+    if (!data?.ok) {
+      $('studentPasswordChangeMessage').textContent = data?.message || 'Password could not be changed.';
+      return;
+    }
+    studentPortalCurrentPassword = null;
+    $('studentPasswordChangeForm').reset();
+    $('studentPasswordChangePanel').classList.add('hidden');
+    $('studentPortalResults').classList.remove('hidden');
+    alert('Your password has been changed successfully.');
+  } catch (error) {
+    console.error('Password change failed:', error.message);
+    $('studentPasswordChangeMessage').textContent = 'Could not change your password. Please try again.';
+  } finally {
+    button.disabled = false; button.textContent = 'Save new password';
   }
 });
 $('studentPortalLogout').addEventListener('click', () => {
+  studentPortalStudentCode = null;
+  studentPortalCurrentPassword = null;
   $('studentPortal').classList.add('hidden');
+  $('studentPasswordChangeForm').reset();
+  $('studentPasswordChangePanel').classList.add('hidden');
+  $('studentPortalResults').classList.remove('hidden');
   showLogin('You have logged out of the student portal.');
 });
 
