@@ -28,6 +28,11 @@ form.data-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1
 .login-card h2{margin-top:0}.login-card button{width:100%}
 #loginMessage{min-height:20px;color:#b42318;font-size:14px}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar button{white-space:nowrap}
+.staff-avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #dce8ff;background:#fff}
+.staff-avatar-fallback{width:46px;height:46px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#eaf2ff;color:#12356b;font-size:25px;border:2px solid #dce8ff}
+.profile-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.student-emoji{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;background:#eef4ff;font-size:22px}
+.student-profile-emoji{font-size:44px;display:inline-flex;width:64px;height:64px;align-items:center;justify-content:center;border-radius:50%;background:#eef4ff;border:2px solid #dbeafe;margin-right:10px}
 table{width:100%;border-collapse:collapse;margin-top:12px}
 th,td{text-align:left;border-bottom:1px solid #e5eaf1;padding:9px;font-size:14px}
 th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
@@ -138,7 +143,7 @@ th,td{overflow-wrap:anywhere}
 <body>
 <header><div class="head">
   <div><h1>Hidase Lideta Secondary School</h1><p id="welcomeText">Student Management System · Academic Year 2019 E.C. / 2026</p></div>
-  <div class="toolbar"><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
+  <div class="toolbar"><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
 </div></header>
 
 <div id="loginOverlay" class="login-overlay"><div class="login-card">
@@ -177,7 +182,7 @@ th,td{overflow-wrap:anywhere}
     <div class="toolbar" style="justify-content:space-between">
       <h2>Student Results Portal</h2><div class="toolbar"><button id="openPasswordSettings" type="button">Change password</button><button id="studentPortalLogout" type="button" class="danger">Log out</button></div>
     </div>
-    <p id="portalStudentWelcome" class="hint"></p>
+    <div class="toolbar" style="align-items:center"><span id="portalStudentEmoji" class="student-profile-emoji">😀</span><p id="portalStudentWelcome" class="hint"></p></div>
     <section id="studentPasswordChangePanel" class="hidden" style="margin:12px 0">
       <h3>Change your password</h3>
       <p class="hint">You can change your password whenever you want. Your results remain available while this panel is open.</p>
@@ -238,7 +243,7 @@ th,td{overflow-wrap:anywhere}
     <label for="studentSearch">Search students</label>
     <input id="studentSearch" placeholder="Search by name, student ID, grade or section">
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>Student ID</th><th>Name</th><th>Grade</th><th>Section</th><th id="studentActionHeading">Action</th></tr></thead>
+      <thead><tr><th>Avatar</th><th>Student ID</th><th>Name</th><th>Grade</th><th>Section</th><th id="studentActionHeading">Action</th></tr></thead>
       <tbody id="studentRows"></tbody>
     </table></div>
     <p id="studentCountHint" class="hint"></p>
@@ -306,6 +311,13 @@ let marks = read('hl_marks');
 let currentRole = null;
 let currentProfile = null;
 
+const STUDENT_EMOJIS = ['😀','😎','🤓','🦊','🐼','🐯','🐸','🐨','🦁','🐵','🐱','🐶','🐻','🐰','🐧','🦉','🐢','🦋','🌟','🚀','⚽','🎨','🎓','📚'];
+function studentEmoji(code) {
+  const key = String(code || 'student');
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return STUDENT_EMOJIS[hash % STUDENT_EMOJIS.length];
+}
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -314,7 +326,7 @@ function esc(value) {
 function showLogin(message = '') {
   currentRole = null; currentProfile = null;
   $('loginOverlay').classList.remove('hidden'); $('appMain').classList.add('hidden');
-  $('rolePill').classList.add('hidden'); $('logoutButton').classList.add('hidden');
+  $('rolePill').classList.add('hidden'); $('logoutButton').classList.add('hidden'); $('staffProfileTools').classList.add('hidden');
   $('welcomeText').textContent = 'Student Management System · Academic Year 2019 E.C. / 2026';
   $('loginMessage').textContent = message;
 }
@@ -323,6 +335,10 @@ async function showDashboard(profile) {
   $('loginOverlay').classList.add('hidden'); $('appMain').classList.remove('hidden');
   $('rolePill').textContent = profile.role.toUpperCase(); $('rolePill').classList.remove('hidden');
   $('logoutButton').classList.remove('hidden');
+  $('staffProfileTools').classList.remove('hidden');
+  $('staffDisplayName').textContent = profile.full_name || 'Staff member';
+  if (profile.avatar_url) { $('staffAvatar').src = profile.avatar_url; $('staffAvatar').classList.remove('hidden'); $('staffAvatarFallback').classList.add('hidden'); }
+  else { $('staffAvatar').removeAttribute('src'); $('staffAvatar').classList.add('hidden'); $('staffAvatarFallback').classList.remove('hidden'); }
   $('welcomeText').textContent = 'Welcome, ' + (profile.full_name || 'Staff member');
   const isAdmin = currentRole === 'admin';
   $('adminStudentTools').classList.toggle('hidden', !isAdmin);
@@ -336,7 +352,7 @@ async function showDashboard(profile) {
 async function loadProfile(session) {
   if (!session?.user?.id) { showLogin(); return false; }
   const { data: profile, error } = await supabaseClient.from('profiles')
-    .select('id, role, full_name').eq('id', session.user.id).maybeSingle();
+    .select('id, role, full_name, avatar_url').eq('id', session.user.id).maybeSingle();
   if (error) {
     console.error('Profile lookup failed:', error.message);
     await supabaseClient.auth.signOut();
@@ -448,11 +464,11 @@ function render() {
         const action = currentRole === 'admin'
           ? '<button class="danger" type="button" data-remove-student="' + esc(student.dbId) + '">Remove</button>'
           : '<span class="hint">View only</span>';
-        return '<tr><td>' + esc(student.id) + '</td><td>' + esc(student.name) +
+        return '<tr><td><span class="student-emoji" aria-label="Student avatar">' + studentEmoji(student.id) + '</span></td><td>' + esc(student.id) + '</td><td>' + esc(student.name) +
           '</td><td>' + esc(student.grade) + '</td><td>' + esc(student.section) +
           '</td><td>' + action + '</td></tr>';
       }).join('')
-    : '<tr><td colspan="5" class="empty">No students found.</td></tr>';
+    : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
   $('studentCountHint').textContent = students.length + ' student record(s) loaded from Supabase.';
   const options = students.map((student) =>
     '<option value="' + esc(student.id) + '">' + esc(student.name) + ' · ' + esc(student.id) + '</option>'
@@ -522,6 +538,51 @@ $('studentForm').addEventListener('submit', async (event) => {
     $('studentFormMessage').textContent = 'Could not save student: ' + error.message;
   } finally {
     button.disabled = false; button.textContent = 'Add student';
+  }
+});
+
+
+$('uploadStaffAvatar').addEventListener('click', () => $('staffAvatarFile').click());
+$('staffAvatarFile').addEventListener('change', async () => {
+  const file = $('staffAvatarFile').files?.[0];
+  if (!file) return;
+  if (!currentProfile || !['admin','teacher'].includes(currentRole)) {
+    $('avatarUploadMessage').textContent = 'Please sign in as admin or teacher.';
+    return;
+  }
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+    $('avatarUploadMessage').textContent = 'Choose JPG, PNG, or WebP under 2 MB.';
+    $('staffAvatarFile').value = '';
+    return;
+  }
+  const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = currentProfile.id + '/profile.' + extension;
+  const button = $('uploadStaffAvatar');
+  button.disabled = true;
+  button.textContent = 'Uploading...';
+  $('avatarUploadMessage').textContent = '';
+  try {
+    const { error: uploadError } = await supabaseClient.storage.from('staff-avatars').upload(path, file, {
+      cacheControl: '3600', upsert: true, contentType: file.type
+    });
+    if (uploadError) throw uploadError;
+    const { data: publicData } = supabaseClient.storage.from('staff-avatars').getPublicUrl(path);
+    const avatarUrl = publicData.publicUrl + '?v=' + Date.now();
+    const { error: profileError } = await supabaseClient.from('profiles')
+      .update({ avatar_url: avatarUrl }).eq('id', currentProfile.id);
+    if (profileError) throw profileError;
+    currentProfile.avatar_url = avatarUrl;
+    $('staffAvatar').src = avatarUrl;
+    $('staffAvatar').classList.remove('hidden');
+    $('staffAvatarFallback').classList.add('hidden');
+    $('avatarUploadMessage').textContent = 'Profile picture saved.';
+  } catch (error) {
+    console.error('Avatar upload failed:', error);
+    $('avatarUploadMessage').textContent = 'Upload failed: ' + (error.message || 'Please try again.');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Change picture';
+    $('staffAvatarFile').value = '';
   }
 });
 
@@ -667,6 +728,7 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     studentPortalCurrentPassword = password;
     $('loginOverlay').classList.add('hidden');
     $('studentPortal').classList.remove('hidden');
+    $('portalStudentEmoji').textContent = studentEmoji(data.student.student_code);
     $('portalStudentWelcome').textContent = 'Welcome, ' + data.student.full_name + ' · Student ID: ' + data.student.student_code;
     renderStudentPortalMarks(data.marks);
     // Password changes are optional. Students can view results immediately.
