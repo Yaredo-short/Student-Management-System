@@ -48,7 +48,32 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
     <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
     <button id="loginButton" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p>
   </form>
+  <hr style="border:0;border-top:1px solid #e2e8f0;margin:20px 0">
+  <h3>Student Portal Login</h3>
+  <p class="hint">Students: use your Student ID, registered full name, and 6-digit PIN.</p>
+  <form id="studentLoginForm">
+    <label for="portalStudentId">Student ID</label><input id="portalStudentId" autocomplete="username" required>
+    <label for="portalStudentName">Full name</label><input id="portalStudentName" autocomplete="name" required>
+    <label for="portalStudentPin">6-digit PIN</label><input id="portalStudentPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required>
+    <button id="studentLoginButton" type="submit">View my results</button>
+    <p id="studentLoginMessage" aria-live="polite"></p>
+  </form>
 </div></div>
+
+<div id="studentPortal" class="login-overlay hidden">
+  <div class="login-card" style="max-width:650px;max-height:90vh;overflow:auto">
+    <div class="toolbar" style="justify-content:space-between">
+      <h2>Student Results Portal</h2><button id="studentPortalLogout" type="button" class="danger">Log out</button>
+    </div>
+    <p id="portalStudentWelcome" class="hint"></p>
+    <h3>My examination results</h3>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Academic year</th><th>Semester</th><th>Module 1</th><th>Module 2</th><th>Module 3</th><th>Weighted total</th></tr></thead>
+      <tbody id="portalMarksRows"></tbody>
+    </table></div>
+    <p id="portalMarksMessage" class="hint"></p>
+  </div>
+</div>
 
 <main id="appMain" class="wrap hidden">
   <div class="notice"><strong>Storage notice:</strong> Student records are now loaded from Supabase. Attendance and marks in this version are still stored in this browser only. Do not enter sensitive student information until all database tables and RLS policies have been fully tested.</div>
@@ -334,6 +359,47 @@ $('marksForm').addEventListener('submit', (event) => {
   save('hl_marks', marks);
   $('marksResult').textContent = 'Weighted first-semester result: ' + total.toFixed(2) + ' / 100';
   render();
+});
+
+$('studentLoginForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = $('studentLoginButton');
+  button.disabled = true; button.textContent = 'Checking...';
+  $('studentLoginMessage').textContent = '';
+  try {
+    const { data, error } = await supabaseClient.rpc('student_portal_login', {
+      p_student_code: $('portalStudentId').value.trim(),
+      p_full_name: $('portalStudentName').value.trim(),
+      p_pin: $('portalStudentPin').value.trim()
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) {
+      $('studentLoginMessage').textContent = data?.message || 'Login failed. Check your details.';
+      return;
+    }
+    $('loginOverlay').classList.add('hidden');
+    $('studentPortal').classList.remove('hidden');
+    $('portalStudentWelcome').textContent = 'Welcome, ' + data.student.full_name + ' · Student ID: ' + data.student.student_code;
+    const rows = Array.isArray(data.marks) ? data.marks : [];
+    $('portalMarksRows').innerHTML = rows.length ? rows.map((m) =>
+      '<tr><td>' + esc(m.academic_year) + '</td><td>' + esc(m.semester) +
+      '</td><td>' + Number(m.module1).toFixed(2) + '</td><td>' + Number(m.module2).toFixed(2) +
+      '</td><td>' + Number(m.module3).toFixed(2) + '</td><td><b>' +
+      Number(m.weighted_total).toFixed(2) + '</b></td></tr>'
+    ).join('') : '<tr><td colspan="6" class="empty">No published results are available yet.</td></tr>';
+    $('portalMarksMessage').textContent = 'These results are retrieved securely for your student account.';
+    $('studentLoginForm').reset();
+  } catch (error) {
+    console.error('Student portal login failed:', error.message);
+    $('studentLoginMessage').textContent = 'Could not sign in right now. Please try again later.';
+  } finally {
+    button.disabled = false; button.textContent = 'View my results';
+    $('portalStudentPin').value = '';
+  }
+});
+$('studentPortalLogout').addEventListener('click', () => {
+  $('studentPortal').classList.add('hidden');
+  showLogin('You have logged out of the student portal.');
 });
 
 $('loginForm').addEventListener('submit', async (event) => {
