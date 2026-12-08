@@ -440,7 +440,7 @@ $('attendanceForm').addEventListener('submit', async (event) => {
     student_id: student.dbId,
     attendance_date: $('attendanceDate').value,
     status: $('attendanceStatus').value,
-    recorded_by: currentProfile.id
+    marked_by: currentProfile.id
   }, { onConflict: 'student_id,attendance_date' });
   if (error) { alert('Could not save attendance to Supabase: ' + error.message); return; }
   await loadAttendance(); render(); alert('Attendance saved to Supabase.');
