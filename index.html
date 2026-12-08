@@ -493,7 +493,7 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
       '<tr><td>' + esc(m.academic_year) + '</td><td>' + esc(m.semester) +
       '</td><td>' + (m.module1 == null ? '—' : Number(m.module1).toFixed(2)) + '</td><td>' + (m.module2 == null ? '—' : Number(m.module2).toFixed(2)) +
       '</td><td>' + (m.module3 == null ? '—' : Number(m.module3).toFixed(2)) + '</td><td><b>' +
-      (m.weighted_total == null ? 'Pending (' + [m.module1,m.module2,m.module3].filter(v => v != null).length + '/3)' : Number(m.weighted_total).toFixed(2)) + '</b></td></tr>
+      (m.weighted_total == null ? 'Pending (' + [m.module1,m.module2,m.module3].filter(v => v != null).length + '/3)' : Number(m.weighted_total).toFixed(2)) + '</b></td></tr>'
     ).join('') : '<tr><td colspan="6" class="empty">No published results are available yet.</td></tr>';
     $('portalMarksMessage').textContent = 'These results are retrieved securely for your student account.';
     $('studentLoginForm').reset();
