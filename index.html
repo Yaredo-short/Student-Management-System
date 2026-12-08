@@ -43,8 +43,13 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
 
 <div id="loginOverlay" class="login-overlay"><div class="login-card">
   <h2>Hidase Lideta School Login</h2>
-  <p class="hint">Use the correct login section below. Both portals are available on this page.</p>
-  <section style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
+  <p class="hint">Choose your account type, then enter your login details.</p>
+  <label for="loginRole">Login as</label>
+  <select id="loginRole">
+    <option value="staff">Admin / Teacher</option>
+    <option value="student">Student</option>
+  </select>
+  <section id="staffLoginSection" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
     <h3 style="margin:0 0 8px;color:#12356b">Admin / Teacher Login</h3>
     <p class="hint">Sign in with your registered staff email and password.</p>
     <form id="loginForm">
@@ -53,7 +58,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
       <button id="loginButton" type="submit">Admin / Teacher Login</button><p id="loginMessage" aria-live="polite"></p>
     </form>
   </section>
-  <section style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
+  <section id="studentLoginSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
     <h3 style="margin:0 0 8px;color:#12356b">Student Login</h3>
     <p class="hint">Students: sign in with your Student ID and password.</p>
     <form id="studentLoginForm">
@@ -506,7 +511,15 @@ $('marksRows').addEventListener('click', async (event) => {
   render();
 });
 
-// Both login forms remain visible and independent; no role selector JavaScript is needed.
+// Show only the login form selected by the user.
+$('loginRole').addEventListener('change', () => {
+  const studentSelected = $('loginRole').value === 'student';
+  $('staffLoginSection').classList.toggle('hidden', studentSelected);
+  $('studentLoginSection').classList.toggle('hidden', !studentSelected);
+  $('loginMessage').textContent = '';
+  $('studentLoginMessage').textContent = '';
+});
+
 
 let studentPortalStudentCode = null;
 let studentPortalCurrentPassword = null;
