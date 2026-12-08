@@ -73,7 +73,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
     <p id="portalStudentWelcome" class="hint"></p>
     <h3>My examination results</h3>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>Academic year</th><th>Semester</th><th>Module 1</th><th>Module 2</th><th>Module 3</th><th>Weighted total</th></tr></thead>
+      <thead><tr><th>Academic year</th><th>Semester</th><th>Module 1 (55%)</th><th>Module 2 (34%)</th><th>Module 3 (11%)</th><th>Weighted total / 100</th></tr></thead>
       <tbody id="portalMarksRows"></tbody>
     </table></div>
     <p id="portalMarksMessage" class="hint"></p>
@@ -318,9 +318,9 @@ function render() {
     : '<tr><td colspan="3" class="empty">No attendance records yet.</td></tr>';
   $('marksRows').innerHTML = marks.length
     ? marks.map((record) => {
-        const remove = currentRole === 'admin'
-          ? '<button class="danger" type="button" data-delete-mark="' + esc(record.dbId) + '">Delete</button>'
-          : '<span class="hint">Admin only</span>';
+        const remove = ['admin', 'teacher'].includes(currentRole)
+          ? '<button class="danger" type="button" data-delete-mark="' + esc(record.dbId) + '">Remove</button>'
+          : '<span class="hint">View only</span>';
         return '<tr><td>' + esc(record.name) + '</td><td>' + Number(record.m1).toFixed(2) +
           '</td><td>' + Number(record.m2).toFixed(2) + '</td><td>' + Number(record.m3).toFixed(2) +
           '</td><td><b>' + Number(record.total).toFixed(2) + '</b></td><td>' + remove + '</td></tr>';
@@ -433,7 +433,7 @@ $('marksForm').addEventListener('submit', async (event) => {
 $('marksRows').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-delete-mark]');
   if (!button) return;
-  if (currentRole !== 'admin') return alert('Only administrators can delete marks.');
+  if (!['admin', 'teacher'].includes(currentRole)) return alert('Only school staff can remove marks.');
   const record = marks.find((item) => item.dbId === button.dataset.deleteMark);
   if (!record) return;
   if (!confirm('Delete the saved marks for ' + record.name + '? This cannot be undone.')) return;
