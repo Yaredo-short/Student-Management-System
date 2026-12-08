@@ -45,7 +45,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
   <h2>Hidase Lideta School Login</h2>
   <p class="hint">Choose your account type to continue to the correct school portal.</p>
   <label for="loginRole">Login as</label>
-  <select id="loginRole">
+  <select id="loginRole" onchange="const studentMode=this.value==='student';document.getElementById('loginForm').classList.toggle('hidden',studentMode);document.getElementById('studentLoginForm').classList.toggle('hidden',!studentMode);document.getElementById('loginMessage').textContent='';document.getElementById('studentLoginMessage').textContent='';">
     <option value="staff">Admin / Teacher</option>
     <option value="student">Student</option>
   </select>
