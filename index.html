@@ -114,6 +114,10 @@ th,td{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 
+.performance-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:760px){.performance-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.performance-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* Modern school dashboard styling */
 .dashboard-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:clamp(18px,3vw,28px);margin:4px 0 18px;border-radius:18px;background:linear-gradient(120deg,#102e5d,#1e5aa0);color:#fff;box-shadow:0 10px 26px #12356b18}
 .dashboard-hero h2{font-size:clamp(22px,3vw,30px);margin:7px 0}
@@ -270,10 +274,41 @@ th,td{overflow-wrap:anywhere}
     <div class="card stat"><span class="stat-icon">▦</span><span class="stat-label">Grade levels</span><strong>6–12</strong><small>School grade range</small></div>
   </div>
   <nav class="tabs" aria-label="Dashboard sections">
-    <button class="active" data-tab="students" type="button">Students</button>
+    <button class="active" data-tab="dashboard" type="button">Performance</button>
+    <button data-tab="students" type="button">Students</button>
     <button data-tab="attendance" type="button">Attendance</button>
     <button data-tab="marks" type="button">Marks</button>
   </nav>
+
+  <section id="dashboard" class="panel show">
+    <h2>Admin Performance Dashboard</h2>
+    <p class="hint">Live summaries calculated from student marks and attendance saved in Supabase.</p>
+    <div class="stats performance-stats">
+      <div class="card stat"><span class="stat-label">Class average</span><strong id="performanceAverage">—</strong><small>Completed weighted totals</small></div>
+      <div class="card stat"><span class="stat-label">Students with complete marks</span><strong id="performanceCompleted">0</strong><small>All three modules entered</small></div>
+      <div class="card stat"><span class="stat-label">Students needing support</span><strong id="performanceSupport">0</strong><small>Below 50 in weighted total</small></div>
+      <div class="card stat"><span class="stat-label">Overall attendance</span><strong id="performanceAttendance">—</strong><small>Present + Late / all records</small></div>
+    </div>
+    <div class="toolbar" style="justify-content:space-between;margin:12px 0">
+      <h3>Class performance by grade and section</h3>
+      <button id="exportPerformanceCsv" type="button">Export Excel-compatible CSV</button>
+    </div>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Class</th><th>Students</th><th>Completed marks</th><th>Average total</th><th>Attendance</th></tr></thead>
+      <tbody id="classPerformanceRows"><tr><td colspan="5" class="empty">No class data available.</td></tr></tbody>
+    </table></div>
+    <h3>Top-performing students</h3>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Rank</th><th>Student ID</th><th>Name</th><th>Class</th><th>Weighted total</th></tr></thead>
+      <tbody id="topStudentRows"><tr><td colspan="5" class="empty">No completed results available.</td></tr></tbody>
+    </table></div>
+    <h3>Students who may need academic support</h3>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Student ID</th><th>Name</th><th>Class</th><th>Weighted total</th></tr></thead>
+      <tbody id="supportStudentRows"><tr><td colspan="4" class="empty">No students currently flagged.</td></tr></tbody>
+    </table></div>
+    <p class="hint">Only students with all three module marks are included in academic averages and ranking. Students below 50 are flagged for teacher follow-up; this is a support indicator, not a final academic decision.</p>
+  </section>
 
   <section id="students" class="panel show">
     <h2>Students</h2>
@@ -538,7 +573,72 @@ function render() {
           '</td><td><b>' + (record.total == null ? 'Pending (' + [record.m1,record.m2,record.m3].filter(v => v != null).length + '/3)' : Number(record.total).toFixed(2)) + '</b></td><td>' + remove + '</td></tr>';
       }).join('')
     : '<tr><td colspan="6" class="empty">No marks recorded in the database yet.</td></tr>';
+  renderPerformanceDashboard();
 }
+
+function renderPerformanceDashboard() {
+  const completed = students.map((student) => {
+    const record = marks.find((item) => item.studentDbId === student.dbId && item.total != null);
+    return record ? { ...student, total: Number(record.total) } : null;
+  }).filter(Boolean).sort((a, b) => b.total - a.total);
+  const average = completed.length ? completed.reduce((sum, item) => sum + item.total, 0) / completed.length : null;
+  const attended = attendance.filter((item) => ['Present', 'Late'].includes(item.status)).length;
+  const attendanceRate = attendance.length ? attended / attendance.length * 100 : null;
+  $('performanceAverage').textContent = average == null ? '—' : average.toFixed(2) + '%';
+  $('performanceCompleted').textContent = completed.length;
+  $('performanceSupport').textContent = completed.filter((item) => item.total < 50).length;
+  $('performanceAttendance').textContent = attendanceRate == null ? '—' : attendanceRate.toFixed(1) + '%';
+
+  const groups = new Map();
+  students.forEach((student) => {
+    const key = student.grade + ' · ' + student.section;
+    if (!groups.has(key)) groups.set(key, { name: key, count: 0, totals: [], attendanceTotal: 0, attendanceCount: 0 });
+    groups.get(key).count++;
+  });
+  completed.forEach((student) => {
+    const group = groups.get(student.grade + ' · ' + student.section);
+    if (group) group.totals.push(student.total);
+  });
+  attendance.forEach((record) => {
+    const student = students.find((item) => item.id === record.studentId);
+    if (!student) return;
+    const group = groups.get(student.grade + ' · ' + student.section);
+    if (group) {
+      group.attendanceCount++;
+      if (['Present', 'Late'].includes(record.status)) group.attendanceTotal++;
+    }
+  });
+  const groupRows = [...groups.values()].sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+  $('classPerformanceRows').innerHTML = groupRows.length ? groupRows.map((group) => {
+    const avg = group.totals.length ? (group.totals.reduce((sum,n) => sum+n,0)/group.totals.length).toFixed(2) + '%' : '—';
+    const rate = group.attendanceCount ? (group.attendanceTotal/group.attendanceCount*100).toFixed(1) + '%' : '—';
+    return '<tr><td>' + esc(group.name) + '</td><td>' + group.count + '</td><td>' + group.totals.length + '</td><td>' + avg + '</td><td>' + rate + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="empty">No students registered.</td></tr>';
+
+  $('topStudentRows').innerHTML = completed.length ? completed.slice(0,10).map((student,index) =>
+    '<tr><td>' + (index+1) + '</td><td>' + esc(student.id) + '</td><td>' + esc(student.name) + '</td><td>' + esc(student.grade + ' · ' + student.section) + '</td><td><b>' + student.total.toFixed(2) + '</b></td></tr>'
+  ).join('') : '<tr><td colspan="5" class="empty">No complete marks available yet.</td></tr>';
+  const support = completed.filter((student) => student.total < 50).sort((a,b) => a.total-b.total);
+  $('supportStudentRows').innerHTML = support.length ? support.map((student) =>
+    '<tr><td>' + esc(student.id) + '</td><td>' + esc(student.name) + '</td><td>' + esc(student.grade + ' · ' + student.section) + '</td><td><b>' + student.total.toFixed(2) + '</b></td></tr>'
+  ).join('') : '<tr><td colspan="4" class="empty">No students currently flagged.</td></tr>';
+}
+
+$('exportPerformanceCsv').addEventListener('click', () => {
+  const rows = [['Student ID','Student Name','Grade','Section','Module 1','Module 2','Module 3','Weighted Total','Attendance %']];
+  students.forEach((student) => {
+    const record = marks.find((item) => item.studentDbId === student.dbId);
+    const studentAttendance = attendance.filter((item) => item.studentId === student.id);
+    const rate = studentAttendance.length ? (studentAttendance.filter((item) => ['Present','Late'].includes(item.status)).length / studentAttendance.length * 100).toFixed(2) : '';
+    rows.push([student.id,student.name,student.grade,student.section,record?.m1 ?? '',record?.m2 ?? '',record?.m3 ?? '',record?.total ?? '',rate]);
+  });
+  const csv = rows.map((row) => row.map((value) => '"' + String(value ?? '').replace(/"/g,'""') + '"').join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = 'Hidase-Lideta-Performance-2019-EC.csv';
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+});
 
 document.querySelectorAll('[data-tab]').forEach((button) => {
   button.addEventListener('click', () => {
