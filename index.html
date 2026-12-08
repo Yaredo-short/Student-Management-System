@@ -31,7 +31,7 @@ form.data-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1
 table{width:100%;border-collapse:collapse;margin-top:12px}
 th,td{text-align:left;border-bottom:1px solid #e5eaf1;padding:9px;font-size:14px}
 th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
-.hidden{display:none!important}
+.password-field{display:flex;align-items:center;gap:7px}.password-field input{flex:1;min-width:0}.password-field button{width:auto;white-space:nowrap;padding:9px 12px;margin-bottom:12px;background:#475569}.hidden{display:none!important}
 @media(max-width:700px){.login-layout{grid-template-columns:1fr;max-width:440px;gap:14px}.login-overlay{align-items:flex-start;overflow-y:auto;padding:14px}.login-card{padding:20px}}@media(max-width:600px){.wrap{padding:12px}header h1{font-size:19px}table{display:block;overflow-x:auto;white-space:nowrap}}
 </style>
 </head>
@@ -148,6 +148,23 @@ const SUPABASE_URL = 'https://suucbnkxuivlqfnwpclr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_TvJLZRMEDYxXEJc4NMihOw_LbXbuUAh';
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
+document.querySelectorAll('input[type="password"]').forEach((input) => {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'password-field';
+  input.parentNode.insertBefore(wrapper, input);
+  wrapper.appendChild(input);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.textContent = 'Show';
+  toggle.setAttribute('aria-label', 'Show password');
+  toggle.addEventListener('click', () => {
+    const revealing = input.type === 'password';
+    input.type = revealing ? 'text' : 'password';
+    toggle.textContent = revealing ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', revealing ? 'Hide password' : 'Show password');
+  });
+  wrapper.appendChild(toggle);
+});
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
