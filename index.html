@@ -96,6 +96,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
         <div><label for="studentName">Student full name</label><input id="studentName" required></div>
         <div><label for="classId">Class</label><select id="classId" required><option value="">Loading classes...</option></select></div>
         <div><label for="studentId">Student ID / Code</label><input id="studentId" required></div>
+        <div><label for="studentInitialPin">Initial student PIN (6 digits)</label><input id="studentInitialPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
         <div style="align-self:end"><button id="addStudentButton" type="submit">Add student</button></div>
       </form>
       <p id="studentFormMessage" class="hint" aria-live="polite"></p>
@@ -295,7 +296,8 @@ $('studentForm').addEventListener('submit', async (event) => {
   const studentCode = $('studentId').value.trim();
   const fullName = $('studentName').value.trim();
   const classId = $('classId').value;
-  if (!studentCode || !fullName || !classId) return alert('Enter the student name, student ID, and class.');
+  const initialPin = $('studentInitialPin').value.trim();
+  if (!studentCode || !fullName || !classId || !/^[0-9]{6}$/.test(initialPin)) return alert('Enter the student name, student ID, class, and a 6-digit initial PIN.');
   if (students.some((student) => student.id.toLowerCase() === studentCode.toLowerCase())) {
     return alert('That student ID already exists.');
   }
@@ -309,10 +311,18 @@ $('studentForm').addEventListener('submit', async (event) => {
       class_id: classId
     });
     if (error) throw error;
+    const { data: pinResult, error: pinError } = await supabaseClient.rpc('student_portal_set_pin', {
+      p_student_code: studentCode,
+      p_pin: initialPin
+    });
+    if (pinError || !pinResult?.ok) {
+      $('studentFormMessage').textContent = 'Student was registered, but PIN setup failed. Ask the administrator to set the PIN again.';
+    } else {
+      $('studentFormMessage').textContent = 'Student and initial portal PIN saved. Give the Student ID and PIN privately to the student.';
+    }
     $('studentForm').reset();
     await loadStudents();
     render();
-    $('studentFormMessage').textContent = 'Student successfully saved to Supabase.';
   } catch (error) {
     console.error('Student insert failed:', error.message);
     $('studentFormMessage').textContent = 'Could not save student: ' + error.message;
