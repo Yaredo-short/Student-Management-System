@@ -426,7 +426,7 @@ $('studentRows').addEventListener('click', async (event) => {
 $('studentSearch').addEventListener('input', render);
 
 $('attendanceDate').value = new Date().toISOString().slice(0, 10);
-$('attendanceForm').addEventListener('submit', (event) => {
+$('attendanceForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in first.');
   const student = students.find((item) => item.id === $('attendanceStudent').value);
@@ -440,7 +440,7 @@ $('attendanceForm').addEventListener('submit', (event) => {
   if (error) { alert('Could not save attendance to Supabase: ' + error.message); return; }
   await loadAttendance(); render(); alert('Attendance saved to Supabase.');
 });
-$('attendanceRows').addEventListener('click', (event) => {
+$('attendanceRows').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-remove-attendance]');
   if (!button) return;
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Only school staff can remove attendance.');
