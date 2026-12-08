@@ -128,12 +128,12 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
 
   <section id="marks" class="panel">
     <h2>Grade 11 · Web Design and Development</h2>
-    <p>First-semester weighting: Module 1 = 55%, Module 2 = 34%, Module 3 = 11%.</p>
+    <p>Enter one, two, or all three module marks. The system saves each entered mark separately and calculates the weighted total only after all three modules are entered.</p><p class="hint">Weights: Module 1 = 55%, Module 2 = 34%, Module 3 = 11%.</p>
     <form id="marksForm" class="data-form">
       <div><label for="marksStudent">Student</label><select id="marksStudent" required></select></div>
-      <div><label for="module1">Module 1 mark /100</label><input id="module1" type="number" min="0" max="100" step="0.01" required></div>
-      <div><label for="module2">Module 2 mark /100</label><input id="module2" type="number" min="0" max="100" step="0.01" required></div>
-      <div><label for="module3">Module 3 mark /100</label><input id="module3" type="number" min="0" max="100" step="0.01" required></div>
+      <div><label for="module1">Module 1 mark /100</label><input id="module1" type="number" min="0" max="100" step="0.01"></div>
+      <div><label for="module2">Module 2 mark /100</label><input id="module2" type="number" min="0" max="100" step="0.01"></div>
+      <div><label for="module3">Module 3 mark /100</label><input id="module3" type="number" min="0" max="100" step="0.01"></div>
       <div style="align-self:end"><button type="submit">Calculate and save</button></div>
     </form>
     <p id="marksResult" aria-live="polite"></p><p class="hint">Modules 4–7 and second-semester weighting are not configured in this version.</p>
@@ -282,8 +282,8 @@ async function loadMarks() {
   marks = (data || []).map((row) => {
     const student = students.find((item) => item.dbId === row.student_id);
     return { dbId: row.id, studentDbId: row.student_id, name: student ? student.name : 'Student record',
-      m1: Number(row.module1), m2: Number(row.module2), m3: Number(row.module3),
-      total: Number(row.weighted_total ?? (row.module1 * 0.55 + row.module2 * 0.34 + row.module3 * 0.11)) };
+      m1: row.module1 == null ? null : Number(row.module1), m2: row.module2 == null ? null : Number(row.module2), m3: row.module3 == null ? null : Number(row.module3),
+      total: row.weighted_total == null ? null : Number(row.weighted_total) };
   });
 }
 
@@ -321,9 +321,9 @@ function render() {
         const remove = ['admin', 'teacher'].includes(currentRole)
           ? '<button class="danger" type="button" data-delete-mark="' + esc(record.dbId) + '">Remove</button>'
           : '<span class="hint">View only</span>';
-        return '<tr><td>' + esc(record.name) + '</td><td>' + Number(record.m1).toFixed(2) +
-          '</td><td>' + Number(record.m2).toFixed(2) + '</td><td>' + Number(record.m3).toFixed(2) +
-          '</td><td><b>' + Number(record.total).toFixed(2) + '</b></td><td>' + remove + '</td></tr>';
+        return '<tr><td>' + esc(record.name) + '</td><td>' + (record.m1 == null ? '—' : Number(record.m1).toFixed(2)) +
+          '</td><td>' + (record.m2 == null ? '—' : Number(record.m2).toFixed(2)) + '</td><td>' + (record.m3 == null ? '—' : Number(record.m3).toFixed(2)) +
+          '</td><td><b>' + (record.total == null ? 'Pending (' + [record.m1,record.m2,record.m3].filter(v => v != null).length + '/3)' : Number(record.total).toFixed(2)) + '</b></td><td>' + remove + '</td></tr>';
       }).join('')
     : '<tr><td colspan="6" class="empty">No marks recorded in the database yet.</td></tr>';
 }
@@ -407,20 +407,28 @@ $('marksForm').addEventListener('submit', async (event) => {
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in first.');
   const student = students.find((item) => item.id === $('marksStudent').value);
   if (!student) return alert('Register a student first.');
-  const m1 = Number($('module1').value), m2 = Number($('module2').value), m3 = Number($('module3').value);
-  if ([m1, m2, m3].some((value) => !Number.isFinite(value) || value < 0 || value > 100)) return alert('Marks must be between 0 and 100.');
-  const total = m1 * 0.55 + m2 * 0.34 + m3 * 0.11;
+  const entered = ['module1','module2','module3'].map((id) => $(id).value.trim() === '' ? null : Number($(id).value));
+  if (entered.every((value) => value === null)) return alert('Enter at least one module mark.');
+  if (entered.some((value) => value !== null && (!Number.isFinite(value) || value < 0 || value > 100))) return alert('Each entered mark must be between 0 and 100.');
   const button = $('marksForm').querySelector('button[type="submit"]');
   button.disabled = true; button.textContent = 'Saving...';
   try {
+    const { data: existing, error: existingError } = await supabaseClient.from('student_marks')
+      .select('module1,module2,module3').eq('student_id', student.dbId)
+      .eq('academic_year', '2019 E.C.').eq('semester', 1).maybeSingle();
+    if (existingError) throw existingError;
+    const combined = entered.map((value, index) => value === null ? (existing ? existing['module' + (index + 1)] : null) : value);
     const { error } = await supabaseClient.from('student_marks').upsert({
       student_id: student.dbId, academic_year: '2019 E.C.', semester: 1,
-      module1: m1, module2: m2, module3: m3,
+      module1: combined[0], module2: combined[1], module3: combined[2],
       entered_by: currentProfile.id, updated_at: new Date().toISOString()
     }, { onConflict: 'student_id,academic_year,semester' });
     if (error) throw error;
     await loadMarks();
-    $('marksResult').textContent = 'Marks saved to Supabase. Weighted first-semester result: ' + total.toFixed(2) + ' / 100';
+    const savedRecord = marks.find((item) => item.studentDbId === student.dbId);
+    $('marksResult').textContent = savedRecord && savedRecord.total != null
+      ? 'Marks saved. All three modules are complete. Weighted total: ' + savedRecord.total.toFixed(2) + ' / 100'
+      : 'Module mark saved. The weighted total will appear after all three module marks are entered.';
     render();
   } catch (error) {
     console.error('Saving marks failed:', error.message);
@@ -483,9 +491,9 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     const rows = Array.isArray(data.marks) ? data.marks : [];
     $('portalMarksRows').innerHTML = rows.length ? rows.map((m) =>
       '<tr><td>' + esc(m.academic_year) + '</td><td>' + esc(m.semester) +
-      '</td><td>' + Number(m.module1).toFixed(2) + '</td><td>' + Number(m.module2).toFixed(2) +
-      '</td><td>' + Number(m.module3).toFixed(2) + '</td><td><b>' +
-      Number(m.weighted_total).toFixed(2) + '</b></td></tr>'
+      '</td><td>' + (m.module1 == null ? '—' : Number(m.module1).toFixed(2)) + '</td><td>' + (m.module2 == null ? '—' : Number(m.module2).toFixed(2)) +
+      '</td><td>' + (m.module3 == null ? '—' : Number(m.module3).toFixed(2)) + '</td><td><b>' +
+      (m.weighted_total == null ? 'Pending (' + [m.module1,m.module2,m.module3].filter(v => v != null).length + '/3)' : Number(m.weighted_total).toFixed(2)) + '</b></td></tr>
     ).join('') : '<tr><td colspan="6" class="empty">No published results are available yet.</td></tr>';
     $('portalMarksMessage').textContent = 'These results are retrieved securely for your student account.';
     $('studentLoginForm').reset();
