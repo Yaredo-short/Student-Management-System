@@ -33,6 +33,7 @@ form.data-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1
 .profile-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .student-emoji{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;background:#eef4ff;font-size:22px}
 .student-profile-emoji{font-size:44px;display:inline-flex;width:64px;height:64px;align-items:center;justify-content:center;border-radius:50%;background:#eef4ff;border:2px solid #dbeafe;margin-right:10px}
+.student-profile-card{display:flex;align-items:center;gap:14px;padding:16px;margin:14px 0;background:#f8fbff;border:1px solid #dbeafe;border-radius:14px}.student-profile-details{min-width:0;flex:1}.student-profile-details h3{margin:0 0 12px;color:#12356b}.student-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.student-profile-grid div{padding:9px;background:#fff;border:1px solid #e5edf8;border-radius:9px;min-width:0}.student-profile-grid small{display:block;color:#64748b;font-size:11px;margin-bottom:4px}.student-profile-grid strong{display:block;font-size:13px;overflow-wrap:anywhere}@media(max-width:480px){.student-profile-card{align-items:flex-start;padding:12px;gap:10px}.student-profile-emoji{width:52px;height:52px;font-size:34px;flex:0 0 52px}.student-profile-grid{grid-template-columns:1fr 1fr}.student-profile-grid div:last-child{grid-column:1/-1}}
 table{width:100%;border-collapse:collapse;margin-top:12px}
 th,td{text-align:left;border-bottom:1px solid #e5eaf1;padding:9px;font-size:14px}
 th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
@@ -182,7 +183,7 @@ th,td{overflow-wrap:anywhere}
     <div class="toolbar" style="justify-content:space-between">
       <h2>Student Results Portal</h2><div class="toolbar"><button id="openPasswordSettings" type="button">Change password</button><button id="studentPortalLogout" type="button" class="danger">Log out</button></div>
     </div>
-    <div class="toolbar" style="align-items:center"><span id="portalStudentEmoji" class="student-profile-emoji">😀</span><p id="portalStudentWelcome" class="hint"></p></div>
+    <section class="student-profile-card"><span id="portalStudentEmoji" class="student-profile-emoji">😀</span><div class="student-profile-details"><h3 id="portalStudentWelcome">Welcome</h3><div class="student-profile-grid"><div><small>Student ID</small><strong id="portalStudentIdValue">—</strong></div><div><small>Class</small><strong id="portalStudentClass">—</strong></div><div><small>Academic year</small><strong id="portalStudentYear">—</strong></div></div></div></section>
     <section id="studentPasswordChangePanel" class="hidden" style="margin:12px 0">
       <h3>Change your password</h3>
       <p class="hint">You can change your password whenever you want. Your results remain available while this panel is open.</p>
@@ -729,7 +730,10 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     $('loginOverlay').classList.add('hidden');
     $('studentPortal').classList.remove('hidden');
     $('portalStudentEmoji').textContent = studentEmoji(data.student.student_code);
-    $('portalStudentWelcome').textContent = 'Welcome, ' + data.student.full_name + ' · Student ID: ' + data.student.student_code;
+    $('portalStudentWelcome').textContent = 'Welcome, ' + data.student.full_name;
+    $('portalStudentIdValue').textContent = data.student.student_code || '—';
+    $('portalStudentClass').textContent = data.student.grade ? 'Grade ' + data.student.grade + ' · ' + (data.student.section || '—') : 'Not assigned';
+    $('portalStudentYear').textContent = data.student.academic_year || '—';
     renderStudentPortalMarks(data.marks);
     // Password changes are optional. Students can view results immediately.
     $('studentPasswordChangePanel').classList.add('hidden');
