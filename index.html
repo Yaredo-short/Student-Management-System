@@ -93,7 +93,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
 </div>
 
 <main id="appMain" class="wrap hidden">
-  <div class="notice"><strong>Storage notice:</strong> Student records and examination marks are saved in Supabase. Attendance is currently stored in this browser only.</div>
+  <div class="notice"><strong>Storage:</strong> Student records, examination marks, and attendance are saved in Supabase.</div>
   <div class="stats">
     <div class="card stat">Registered students<strong id="totalStudents">0</strong></div>
     <div class="card stat">Attendance records<strong id="totalAttendance">0</strong></div>
@@ -184,7 +184,7 @@ const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
 let students = [];
 let classes = [];
-let attendance = read('hl_attendance');
+let attendance = [];
 let marks = read('hl_marks');
 let currentRole = null;
 let currentProfile = null;
@@ -212,6 +212,7 @@ async function showDashboard(profile) {
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
   await loadStudents();
+  await loadAttendance();
   await loadMarks();
   render();
 }
@@ -283,6 +284,22 @@ async function loadStudents() {
   });
 }
 
+async function loadAttendance() {
+  const { data, error } = await supabaseClient.from('attendance_records')
+    .select('id, attendance_date, status, student:students(student_code, full_name)')
+    .order('attendance_date', { ascending: false });
+  if (error) {
+    console.error('Attendance loading error:', error.message);
+    $('attendanceRows').innerHTML = '<tr><td colspan="4" class="empty">Could not load attendance: ' + esc(error.message) + '</td></tr>';
+    attendance = [];
+    return;
+  }
+  attendance = (data || []).map((row) => ({
+    dbId: row.id, date: row.attendance_date, studentId: row.student?.student_code || '',
+    name: row.student?.full_name || 'Student record', status: row.status
+  }));
+}
+
 async function loadMarks() {
   const { data, error } = await supabaseClient.from('student_marks')
     .select('id, student_id, academic_year, semester, module1, module2, module3, weighted_total')
@@ -328,7 +345,7 @@ function render() {
   $('attendanceRows').innerHTML = attendance.length
     ? attendance.map((record, index) =>
         '<tr><td>' + esc(record.date) + '</td><td>' + esc(record.name) +
-        '</td><td>' + esc(record.status) + '</td><td><button class="danger" type="button" data-remove-attendance="' + index + '">Remove</button></td></tr>').join('')
+        '</td><td>' + esc(record.status) + '</td><td><button class="danger" type="button" data-remove-attendance="' + esc(record.dbId) + '">Remove</button></td></tr>').join('')
     : '<tr><td colspan="4" class="empty">No attendance records yet.</td></tr>';
   $('marksRows').innerHTML = marks.length
     ? marks.map((record) => {
@@ -413,19 +430,25 @@ $('attendanceForm').addEventListener('submit', (event) => {
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in first.');
   const student = students.find((item) => item.id === $('attendanceStudent').value);
   if (!student) return alert('Register a student first.');
-  attendance.push({ date: $('attendanceDate').value, studentId: student.id, name: student.name, status: $('attendanceStatus').value });
-  save('hl_attendance', attendance); render(); alert('Attendance saved in this browser.');
+  const { error } = await supabaseClient.from('attendance_records').upsert({
+    student_id: student.dbId,
+    attendance_date: $('attendanceDate').value,
+    status: $('attendanceStatus').value,
+    recorded_by: currentProfile.id
+  }, { onConflict: 'student_id,attendance_date' });
+  if (error) { alert('Could not save attendance to Supabase: ' + error.message); return; }
+  await loadAttendance(); render(); alert('Attendance saved to Supabase.');
 });
 $('attendanceRows').addEventListener('click', (event) => {
   const button = event.target.closest('[data-remove-attendance]');
   if (!button) return;
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Only school staff can remove attendance.');
-  const index = Number(button.dataset.removeAttendance);
-  if (!Number.isInteger(index) || index < 0 || index >= attendance.length) return;
-  if (!confirm('Remove this attendance record?')) return;
-  attendance.splice(index, 1);
-  save('hl_attendance', attendance);
-  render();
+  const recordId = button.dataset.removeAttendance;
+  if (!recordId || !confirm('Remove this attendance record from the database?')) return;
+  button.disabled = true;
+  const { error } = await supabaseClient.from('attendance_records').delete().eq('id', recordId);
+  if (error) { alert('Could not remove attendance: ' + error.message); button.disabled = false; return; }
+  await loadAttendance(); render();
 });
 $('marksForm').addEventListener('submit', async (event) => {
   event.preventDefault();
