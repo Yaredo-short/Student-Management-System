@@ -137,7 +137,7 @@ th{background:#f1f5f9}.empty{color:#64748b;text-align:center;padding:18px}
       <div style="align-self:end"><button type="submit">Calculate and save</button></div>
     </form>
     <p id="marksResult" aria-live="polite"></p><p class="hint">Modules 4–7 and second-semester weighting are not configured in this version.</p>
-    <div style="overflow-x:auto"><table><thead><tr><th>Student</th><th>M1</th><th>M2</th><th>M3</th><th>Weighted total /100</th></tr></thead><tbody id="marksRows"></tbody></table></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Student</th><th>M1</th><th>M2</th><th>M3</th><th>Weighted total /100</th><th>Action</th></tr></thead><tbody id="marksRows"></tbody></table></div>
   </section>
 </main>
 
@@ -198,6 +198,7 @@ async function showDashboard(profile) {
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
   await loadStudents();
+  await loadMarks();
   render();
 }
 async function loadProfile(session) {
@@ -268,6 +269,24 @@ async function loadStudents() {
   });
 }
 
+async function loadMarks() {
+  const { data, error } = await supabaseClient.from('student_marks')
+    .select('id, student_id, academic_year, semester, module1, module2, module3, weighted_total')
+    .order('academic_year').order('semester');
+  if (error) {
+    console.error('Marks loading error:', error.message);
+    $('marksResult').textContent = 'Could not load marks from database: ' + error.message;
+    marks = [];
+    return;
+  }
+  marks = (data || []).map((row) => {
+    const student = students.find((item) => item.dbId === row.student_id);
+    return { dbId: row.id, studentDbId: row.student_id, name: student ? student.name : 'Student record',
+      m1: Number(row.module1), m2: Number(row.module2), m3: Number(row.module3),
+      total: Number(row.weighted_total ?? (row.module1 * 0.55 + row.module2 * 0.34 + row.module3 * 0.11)) };
+  });
+}
+
 function render() {
   $('totalStudents').textContent = students.length;
   $('totalAttendance').textContent = attendance.length;
@@ -298,10 +317,15 @@ function render() {
         '</td><td>' + esc(record.status) + '</td></tr>').join('')
     : '<tr><td colspan="3" class="empty">No attendance records yet.</td></tr>';
   $('marksRows').innerHTML = marks.length
-    ? marks.map((record) => '<tr><td>' + esc(record.name) + '</td><td>' + Number(record.m1).toFixed(2) +
-        '</td><td>' + Number(record.m2).toFixed(2) + '</td><td>' + Number(record.m3).toFixed(2) +
-        '</td><td><b>' + Number(record.total).toFixed(2) + '</b></td></tr>').join('')
-    : '<tr><td colspan="5" class="empty">No marks recorded yet.</td></tr>';
+    ? marks.map((record) => {
+        const remove = currentRole === 'admin'
+          ? '<button class="danger" type="button" data-delete-mark="' + esc(record.dbId) + '">Delete</button>'
+          : '<span class="hint">Admin only</span>';
+        return '<tr><td>' + esc(record.name) + '</td><td>' + Number(record.m1).toFixed(2) +
+          '</td><td>' + Number(record.m2).toFixed(2) + '</td><td>' + Number(record.m3).toFixed(2) +
+          '</td><td><b>' + Number(record.total).toFixed(2) + '</b></td><td>' + remove + '</td></tr>';
+      }).join('')
+    : '<tr><td colspan="6" class="empty">No marks recorded in the database yet.</td></tr>';
 }
 
 document.querySelectorAll('[data-tab]').forEach((button) => {
@@ -378,7 +402,7 @@ $('attendanceForm').addEventListener('submit', (event) => {
   attendance.push({ date: $('attendanceDate').value, studentId: student.id, name: student.name, status: $('attendanceStatus').value });
   save('hl_attendance', attendance); render(); alert('Attendance saved in this browser.');
 });
-$('marksForm').addEventListener('submit', (event) => {
+$('marksForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in first.');
   const student = students.find((item) => item.id === $('marksStudent').value);
@@ -386,10 +410,42 @@ $('marksForm').addEventListener('submit', (event) => {
   const m1 = Number($('module1').value), m2 = Number($('module2').value), m3 = Number($('module3').value);
   if ([m1, m2, m3].some((value) => !Number.isFinite(value) || value < 0 || value > 100)) return alert('Marks must be between 0 and 100.');
   const total = m1 * 0.55 + m2 * 0.34 + m3 * 0.11;
-  marks = marks.filter((record) => record.id !== student.id);
-  marks.push({ id: student.id, name: student.name, m1, m2, m3, total });
-  save('hl_marks', marks);
-  $('marksResult').textContent = 'Weighted first-semester result: ' + total.toFixed(2) + ' / 100';
+  const button = $('marksForm').querySelector('button[type="submit"]');
+  button.disabled = true; button.textContent = 'Saving...';
+  try {
+    const { error } = await supabaseClient.from('student_marks').upsert({
+      student_id: student.dbId, academic_year: '2019 E.C.', semester: 1,
+      module1: m1, module2: m2, module3: m3, weighted_total: Number(total.toFixed(2)),
+      entered_by: currentProfile.id, updated_at: new Date().toISOString()
+    }, { onConflict: 'student_id,academic_year,semester' });
+    if (error) throw error;
+    await loadMarks();
+    $('marksResult').textContent = 'Marks saved to Supabase. Weighted first-semester result: ' + total.toFixed(2) + ' / 100';
+    render();
+  } catch (error) {
+    console.error('Saving marks failed:', error.message);
+    $('marksResult').textContent = 'Could not save marks: ' + error.message;
+  } finally {
+    button.disabled = false; button.textContent = 'Calculate and save';
+  }
+});
+
+$('marksRows').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-delete-mark]');
+  if (!button) return;
+  if (currentRole !== 'admin') return alert('Only administrators can delete marks.');
+  const record = marks.find((item) => item.dbId === button.dataset.deleteMark);
+  if (!record) return;
+  if (!confirm('Delete the saved marks for ' + record.name + '? This cannot be undone.')) return;
+  button.disabled = true;
+  const { error } = await supabaseClient.from('student_marks').delete().eq('id', record.dbId);
+  if (error) {
+    alert('Could not delete marks: ' + error.message);
+    button.disabled = false;
+    return;
+  }
+  await loadMarks();
+  $('marksResult').textContent = 'Student marks deleted from the database.';
   render();
 });
 
