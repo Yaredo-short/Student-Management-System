@@ -98,6 +98,41 @@ th,td{overflow-wrap:anywhere}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
+
+/* Modern school dashboard styling */
+.dashboard-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:clamp(18px,3vw,28px);margin:4px 0 18px;border-radius:18px;background:linear-gradient(120deg,#102e5d,#1e5aa0);color:#fff;box-shadow:0 10px 26px #12356b18}
+.dashboard-hero h2{font-size:clamp(22px,3vw,30px);margin:7px 0}
+.dashboard-hero p{margin:0;color:#dce8ff;line-height:1.5}
+.hero-kicker{font-size:11px;font-weight:800;letter-spacing:1.3px;color:#b9d4ff}
+.hero-year{flex:0 0 auto;padding:12px 16px;border:1px solid #ffffff45;border-radius:12px;background:#ffffff12;font-size:12px;line-height:1.7;color:#dce8ff}
+.hero-year strong{font-size:15px;color:white}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.stat{position:relative;overflow:hidden;min-height:142px;padding:18px;border-radius:14px;box-shadow:0 5px 18px #1720330a}
+.stat-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-bottom:12px;border-radius:10px;background:#eaf2ff;color:#174b91;font-size:20px;font-weight:bold}
+.stat-label{display:block;color:#64748b;font-size:13px;font-weight:700}
+.stat strong{font-size:30px;line-height:1.2;margin:5px 0}
+.stat small{display:block;color:#94a3b8;font-size:11px}
+.tabs{padding:6px;background:#e9eff7;border-radius:12px}
+.tabs button{border-radius:9px;padding:11px 18px;font-weight:700;background:transparent;color:#475569;transition:background .15s ease,color .15s ease}
+.tabs button.active{background:#174b91;color:#fff;box-shadow:0 3px 9px #174b912b}
+.panel{border-radius:14px;box-shadow:0 5px 20px #17203308}
+.panel h2{margin-top:2px;color:#12356b}
+.notice{border:1px solid #f3dfaa;border-radius:10px}
+@media(max-width:760px){
+ .dashboard-hero{align-items:flex-start;flex-direction:column}
+ .hero-year{width:100%}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px){
+ .dashboard-hero{padding:18px;border-radius:13px}
+ .stats{gap:8px}
+ .stat{min-height:128px;padding:12px}
+ .stat strong{font-size:25px}
+ .stat-icon{width:30px;height:30px;margin-bottom:8px}
+ .tabs{padding:4px}
+ .tabs button{padding:10px 4px}
+}
+
 </style>
 </head>
 <body>
@@ -167,11 +202,19 @@ th,td{overflow-wrap:anywhere}
 </div>
 
 <main id="appMain" class="wrap hidden">
+  <section class="dashboard-hero">
+    <div>
+      <span class="hero-kicker">HIDASE LIDETA SECONDARY SCHOOL</span>
+      <h2>School Dashboard</h2>
+      <p>Manage student records, daily attendance, and examination results in one place.</p>
+    </div>
+    <div class="hero-year">Academic Year<br><strong>2019 E.C. / 2026</strong></div>
+  </section>
   <div class="notice"><strong>Storage:</strong> Student records, examination marks, and attendance are saved in Supabase.</div>
   <div class="stats">
-    <div class="card stat">Registered students<strong id="totalStudents">0</strong></div>
-    <div class="card stat">Attendance records<strong id="totalAttendance">0</strong></div>
-    <div class="card stat">Grade levels<strong>6–12</strong></div>
+    <div class="card stat"><span class="stat-icon">♙</span><span class="stat-label">Registered students</span><strong id="totalStudents">0</strong><small>Student records</small></div>
+    <div class="card stat"><span class="stat-icon">✓</span><span class="stat-label">Attendance records</span><strong id="totalAttendance">0</strong><small>Saved attendance entries</small></div>
+    <div class="card stat"><span class="stat-icon">▦</span><span class="stat-label">Grade levels</span><strong>6–12</strong><small>School grade range</small></div>
   </div>
   <nav class="tabs" aria-label="Dashboard sections">
     <button class="active" data-tab="students" type="button">Students</button>
