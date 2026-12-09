@@ -331,10 +331,12 @@ th,td{overflow-wrap:anywhere}
         <div><label for="studentInitialPin">Initial student password</label><input id="studentInitialPin" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
         <div style="align-self:end"><button id="addStudentButton" type="submit">Add student</button></div>
       </form>
+      <div class="toolbar"><button id="cancelStudentEdit" type="button" class="hidden" style="background:#64748b">Cancel edit</button></div>
       <p id="studentFormMessage" class="hint" aria-live="polite"></p>
     </div>
     <label for="studentSearch">Search students</label>
     <input id="studentSearch" placeholder="Search by name, student ID, grade or section">
+    <label for="studentClassFilter">Filter by class</label><select id="studentClassFilter"><option value="">All classes</option></select>
     <div style="overflow-x:auto"><table>
       <thead><tr><th>Avatar</th><th>Student ID</th><th>Name</th><th>Grade</th><th>Section</th><th id="studentActionHeading">Action</th></tr></thead>
       <tbody id="studentRows"></tbody>
@@ -633,14 +635,20 @@ function render() {
   $('totalStudents').textContent = students.length;
   $('totalAttendance').textContent = attendance.length;
   const query = $('studentSearch').value.trim().toLowerCase();
+  const classFilter = $('studentClassFilter').value;
   const visibleStudents = students.filter((student) =>
+    (!classFilter || student.classId === classFilter) &&
     [student.id, student.name, student.grade, student.section]
       .some((value) => String(value).toLowerCase().includes(query))
   );
+  const previousClassFilter = $('studentClassFilter').value;
+  $('studentClassFilter').innerHTML = '<option value="">All classes</option>' +
+    classes.map(cls => '<option value="' + esc(cls.id) + '">Grade ' + esc(cls.grade) + ' · ' + esc(cls.section) + '</option>').join('');
+  $('studentClassFilter').value = classes.some(cls => cls.id === previousClassFilter) ? previousClassFilter : '';
   $('studentRows').innerHTML = visibleStudents.length
     ? visibleStudents.map((student) => {
         const action = currentRole === 'admin'
-          ? '<button class="danger" type="button" data-remove-student="' + esc(student.dbId) + '">Remove</button>'
+          ? '<button type="button" data-edit-student="' + esc(student.dbId) + '">Edit</button> <button class="danger" type="button" data-remove-student="' + esc(student.dbId) + '">Remove</button>'
           : '<span class="hint">View only</span>';
         return '<tr><td><span class="student-emoji" aria-label="Student avatar">' + studentEmoji(student.id) + '</span></td><td>' + esc(student.id) + '</td><td>' + esc(student.name) +
           '</td><td>' + esc(student.grade) + '</td><td>' + esc(student.section) +
@@ -756,30 +764,41 @@ $('studentForm').addEventListener('submit', async (event) => {
   const fullName = $('studentName').value.trim();
   const classId = $('classId').value;
   const initialPassword = $('studentInitialPin').value;
-  if (!studentCode || !fullName || !classId || initialPassword.length < 8 || initialPassword.length > 72) return alert('Enter the student name, student ID, class, and an initial password of at least 8 characters.');
-  if (students.some((student) => student.id.toLowerCase() === studentCode.toLowerCase())) {
+  if (!fullName || !classId) return alert('Enter the student name and select a class.');
+  if (!editingStudentDbId && (!studentCode || initialPassword.length < 8 || initialPassword.length > 72)) return alert('Enter a student ID and an initial password of 8–72 characters.');
+  if (!editingStudentDbId && students.some((student) => student.id.toLowerCase() === studentCode.toLowerCase())) {
     return alert('That student ID already exists.');
   }
   const button = $('addStudentButton');
   button.disabled = true; button.textContent = 'Saving...';
   $('studentFormMessage').textContent = '';
   try {
-    const { error } = await supabaseClient.from('students').insert({
-      student_code: studentCode,
-      full_name: fullName,
-      class_id: classId
-    });
-    if (error) throw error;
-    const { data: passwordResult, error: passwordError } = await supabaseClient.rpc('student_portal_set_password', {
-      p_student_code: studentCode,
-      p_password: initialPassword
-    });
-    if (passwordError || !passwordResult?.ok) {
-      $('studentFormMessage').textContent = 'Student was registered, but password setup failed. Ask the administrator to set the password again.';
+    if (editingStudentDbId) {
+      const { error } = await supabaseClient.from('students').update({
+        full_name: fullName,
+        class_id: classId
+      }).eq('id', editingStudentDbId);
+      if (error) throw error;
+      $('studentFormMessage').textContent = 'Student information updated successfully.';
+      resetStudentEditor();
     } else {
-      $('studentFormMessage').textContent = 'Student and temporary password saved. Give the Student ID and password privately; the student must change it at first login.';
+      const { error } = await supabaseClient.from('students').insert({
+        student_code: studentCode,
+        full_name: fullName,
+        class_id: classId
+      });
+      if (error) throw error;
+      const { data: passwordResult, error: passwordError } = await supabaseClient.rpc('student_portal_set_password', {
+        p_student_code: studentCode,
+        p_password: initialPassword
+      });
+      if (passwordError || !passwordResult?.ok) {
+        $('studentFormMessage').textContent = 'Student was registered, but password setup failed. Ask the administrator to set the password again.';
+      } else {
+        $('studentFormMessage').textContent = 'Student and temporary password saved. Give the Student ID and password privately; the student must change it at first login.';
+      }
+      $('studentForm').reset();
     }
-    $('studentForm').reset();
     await loadStudents();
     render();
   } catch (error) {
@@ -850,6 +869,54 @@ $('studentRows').addEventListener('click', async (event) => {
   await loadStudents(); render();
 });
 $('studentSearch').addEventListener('input', render);
+$('studentClassFilter').addEventListener('change', render);
+
+let editingStudentDbId = null;
+function resetStudentEditor() {
+  editingStudentDbId = null;
+  $('studentForm').reset();
+  $('studentId').disabled = false;
+  $('studentInitialPin').required = true;
+  $('studentInitialPin').parentElement.classList.remove('hidden');
+  $('addStudentButton').textContent = 'Add student';
+  $('cancelStudentEdit').classList.add('hidden');
+}
+$('cancelStudentEdit').addEventListener('click', resetStudentEditor);
+
+$('studentRows').addEventListener('click', async (event) => {
+  const editButton = event.target.closest('[data-edit-student]');
+  if (editButton) {
+    if (currentRole !== 'admin') return alert('Only administrators can edit student details.');
+    const student = students.find(item => item.dbId === editButton.dataset.editStudent);
+    if (!student) return;
+    editingStudentDbId = student.dbId;
+    $('studentName').value = student.name;
+    $('studentId').value = student.id;
+    $('studentId').disabled = true;
+    $('classId').value = student.classId || '';
+    $('studentInitialPin').required = false;
+    $('studentInitialPin').value = '';
+    $('studentInitialPin').parentElement.classList.add('hidden');
+    $('addStudentButton').textContent = 'Save changes';
+    $('cancelStudentEdit').classList.remove('hidden');
+    $('studentFormMessage').textContent = 'Editing ' + student.name + '. Student ID and password are unchanged.';
+    $('studentName').focus();
+    return;
+  }
+  const removeButton = event.target.closest('[data-remove-student]');
+  if (!removeButton) return;
+  if (currentRole !== 'admin') return alert('Only administrators can remove students.');
+  if (!confirm('Permanently delete this student from Supabase?')) return;
+  removeButton.disabled = true;
+  const { error } = await supabaseClient.from('students').delete().eq('id', removeButton.dataset.removeStudent);
+  if (error) {
+    alert('Could not remove student: ' + error.message);
+    removeButton.disabled = false;
+    return;
+  }
+  await loadStudents(); render();
+});
+
 
 $('teacherAssignmentForm').addEventListener('submit', async (event) => {
   event.preventDefault();
