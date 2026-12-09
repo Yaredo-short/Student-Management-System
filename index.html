@@ -183,7 +183,7 @@ th,td{overflow-wrap:anywhere}
     <form id="loginForm">
       <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required>
       <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
-      <button id="loginButton" type="submit">Admin / Teacher Login</button><p id="loginMessage" aria-live="polite"></p>
+      <button id="loginButton" type="submit">Admin / Teacher Login</button><p id="loginMessage" aria-live="polite"></p><button id="staffForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button>
     </form>
   </section>
   <section id="studentLoginSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
@@ -193,7 +193,7 @@ th,td{overflow-wrap:anywhere}
       <label for="portalStudentId">Student ID</label><input id="portalStudentId" autocomplete="username" required>
       <label for="portalStudentPassword">Password</label><input id="portalStudentPassword" type="password" autocomplete="current-password" required>
       <button id="studentLoginButton" type="submit">Student Login</button>
-      <p id="studentLoginMessage" aria-live="polite"></p>
+      <p id="studentLoginMessage" aria-live="polite"></p><button id="studentForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button><p id="studentRecoveryHelp" class="notice hidden" aria-live="polite">Student passwords use Student ID, not email. Please contact the school administrator. The admin can reset your password from Students → Edit student → New password. Your account and school records will remain linked.</p>
     </form>
   </section>
   <section id="parentLoginSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
@@ -203,9 +203,11 @@ th,td{overflow-wrap:anywhere}
       <label for="parentLoginPhone">Phone number</label><input id="parentLoginPhone" type="tel" autocomplete="username" placeholder="+2519..." required>
       <label for="parentLoginPassword">Password</label><input id="parentLoginPassword" type="password" autocomplete="current-password" required>
       <button id="parentLoginButton" type="submit">Parent Login</button>
-      <p id="parentLoginMessage" aria-live="polite"></p>
+      <p id="parentLoginMessage" aria-live="polite"></p><button id="parentForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button><p id="parentRecoveryHelp" class="notice hidden" aria-live="polite">Parent accounts use a phone number, not an email address. Please contact the school administrator. The admin can reset your password in Students → Parent account management by saving a new password for your existing phone number. Your linked children will remain connected.</p>
     </form>
   </section>
+  <section id="staffRecoverySection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px"><h3 style="margin-top:0;color:#12356b">Reset staff password</h3><p class="hint">Enter your registered staff email. We will send a secure password-reset link if the account is eligible.</p><form id="staffRecoveryForm"><label for="staffRecoveryEmail">Email address</label><input id="staffRecoveryEmail" type="email" autocomplete="email" required><button id="staffRecoveryButton" type="submit">Send reset link</button><p id="staffRecoveryMessage" aria-live="polite"></p><button id="backToLogin" type="button" style="background:#475569">Back to login</button></form></section>
+  <section id="setNewPasswordSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px"><h3 style="margin-top:0;color:#12356b">Choose a new staff password</h3><form id="setNewPasswordForm"><label for="recoveryNewPassword">New password</label><input id="recoveryNewPassword" type="password" minlength="8" autocomplete="new-password" required><label for="recoveryConfirmPassword">Confirm new password</label><input id="recoveryConfirmPassword" type="password" minlength="8" autocomplete="new-password" required><button id="saveRecoveredPassword" type="submit">Save new password</button><p id="setNewPasswordMessage" aria-live="polite"></p></form></section>
 </div>
   <footer class="page-footer">© 2026 YaredTilaye. All rights reserved.</footer>
 </div>
@@ -1268,6 +1270,39 @@ $('loginRole').addEventListener('change', () => {
   $('loginMessage').textContent = '';
   $('studentLoginMessage').textContent = '';
   $('parentLoginMessage').textContent = '';
+  $('studentRecoveryHelp').classList.add('hidden');
+  $('parentRecoveryHelp').classList.add('hidden');
+});
+
+$('staffForgotPassword').addEventListener('click', () => {
+  $('staffLoginSection').classList.add('hidden'); $('studentLoginSection').classList.add('hidden'); $('parentLoginSection').classList.add('hidden');
+  $('staffRecoverySection').classList.remove('hidden'); $('staffRecoveryEmail').value = $('loginEmail').value.trim(); $('staffRecoveryMessage').textContent = '';
+});
+$('backToLogin').addEventListener('click', () => { $('staffRecoverySection').classList.add('hidden'); $('staffLoginSection').classList.remove('hidden'); });
+$('studentForgotPassword').addEventListener('click', () => $('studentRecoveryHelp').classList.toggle('hidden'));
+$('parentForgotPassword').addEventListener('click', () => $('parentRecoveryHelp').classList.toggle('hidden'));
+$('staffRecoveryForm').addEventListener('submit', async (event) => {
+  event.preventDefault(); const button = $('staffRecoveryButton'); button.disabled = true; button.textContent = 'Sending...'; $('staffRecoveryMessage').textContent = '';
+  try {
+    const email = $('staffRecoveryEmail').value.trim();
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw error;
+    $('staffRecoveryMessage').textContent = 'If this email belongs to an eligible staff account, a reset link has been sent. Check your inbox and spam folder.';
+  } catch (error) { $('staffRecoveryMessage').textContent = 'Could not send the reset email: ' + error.message; }
+  finally { button.disabled = false; button.textContent = 'Send reset link'; }
+});
+$('setNewPasswordForm').addEventListener('submit', async (event) => {
+  event.preventDefault(); const password = $('recoveryNewPassword').value; const confirmPassword = $('recoveryConfirmPassword').value;
+  if (password.length < 8 || password.length > 72) { $('setNewPasswordMessage').textContent = 'Use a password between 8 and 72 characters.'; return; }
+  if (password !== confirmPassword) { $('setNewPasswordMessage').textContent = 'The passwords do not match.'; return; }
+  const button = $('saveRecoveredPassword'); button.disabled = true; button.textContent = 'Saving...'; $('setNewPasswordMessage').textContent = '';
+  try {
+    const { error } = await supabaseClient.auth.updateUser({ password }); if (error) throw error;
+    $('setNewPasswordMessage').textContent = 'Password updated successfully. Please log in with your new password.';
+    $('setNewPasswordForm').reset(); await supabaseClient.auth.signOut(); $('setNewPasswordSection').classList.add('hidden'); $('staffLoginSection').classList.remove('hidden');
+  } catch (error) { $('setNewPasswordMessage').textContent = 'Could not update password: ' + error.message; }
+  finally { button.disabled = false; button.textContent = 'Save new password'; }
 });
 
 
@@ -1580,6 +1615,11 @@ $('logoutButton').addEventListener('click', async () => {
   else showLogin();
 })();
 supabaseClient.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    $('loginOverlay').classList.remove('hidden'); $('appMain').classList.add('hidden');
+    $('staffLoginSection').classList.add('hidden'); $('studentLoginSection').classList.add('hidden'); $('parentLoginSection').classList.add('hidden'); $('staffRecoverySection').classList.add('hidden');
+    $('setNewPasswordSection').classList.remove('hidden'); $('setNewPasswordMessage').textContent = '';
+  }
   if (event === 'SIGNED_OUT') showLogin('You have been logged out.');
 });
 </script>
