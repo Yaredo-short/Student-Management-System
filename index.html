@@ -423,7 +423,7 @@ th,td{overflow-wrap:anywhere}
         </form>
         <p id="parentAccountMessage" class="hint" aria-live="polite"></p>
         <h4>Registered parent links</h4>
-        <div style="overflow-x:auto"><table><thead><tr><th>Parent</th><th>Phone</th><th>Child</th><th>Class</th><th>Status</th></tr></thead><tbody id="parentAccountRows"><tr><td colspan="5" class="empty">No parent accounts loaded.</td></tr></tbody></table></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Parent</th><th>Phone</th><th>Child</th><th>Class</th><th>Status</th><th>Actions</th></tr></thead><tbody id="parentAccountRows"><tr><td colspan="6" class="empty">No parent accounts loaded.</td></tr></tbody></table></div>
       </section>
     </div>
     <label for="studentSearch">Search students</label>
@@ -912,8 +912,10 @@ async function loadParentAccounts() {
     '<tr><td>' + esc(row.parent_name) + '</td><td>' + esc(row.phone_number) +
     '</td><td>' + esc(row.student_name || 'No linked child') + ' (' + esc(row.student_code || '—') +
     ')</td><td>' + (row.grade ? 'Grade ' + esc(row.grade) + ' · ' + esc(row.section) : '—') +
-    '</td><td>' + (row.is_active ? 'Active' : 'Inactive') + '</td></tr>'
-  ).join('') : '<tr><td colspan="5" class="empty">No parent accounts registered yet.</td></tr>';
+    '</td><td>' + (row.is_active ? 'Active' : 'Inactive') + '</td><td>' +
+    '<button type="button" data-edit-parent="' + esc(row.parent_id) + '" data-parent-name="' + esc(row.parent_name) + '" data-parent-phone="' + esc(row.phone_number) + '">Edit</button> ' +
+    '<button type="button" class="danger" data-remove-parent="' + esc(row.parent_id) + '">Remove</button></td></tr>'
+  ).join('') : '<tr><td colspan="6" class="empty">No parent accounts registered yet.</td></tr>';
 }
 
 function render() {
@@ -1663,6 +1665,45 @@ $('parentAccountForm').addEventListener('submit', async (event) => {
   } finally {
     button.disabled = false; button.textContent = 'Save parent account';
   }
+});
+
+$('parentAccountRows').addEventListener('click', async (event) => {
+  const editButton = event.target.closest('[data-edit-parent]');
+  const removeButton = event.target.closest('[data-remove-parent]');
+  if (!editButton && !removeButton) return;
+  if (currentRole !== 'admin') return alert('Only the administrator can manage parent accounts.');
+  if (editButton) {
+    const parentId = editButton.dataset.editParent;
+    const currentName = editButton.dataset.parentName || '';
+    const currentPhone = editButton.dataset.parentPhone || '';
+    const parentName = prompt('Parent full name:', currentName);
+    if (parentName === null) return;
+    const phoneNumber = prompt('Parent phone number:', currentPhone);
+    if (phoneNumber === null) return;
+    const newPassword = prompt('New password (leave blank to keep current password):');
+    if (newPassword === null) return;
+    if (newPassword && (newPassword.length < 8 || newPassword.length > 72)) return alert('Password must be 8–72 characters.');
+    try {
+      const { data, error } = await supabaseClient.rpc('admin_update_parent_access', {
+        p_parent_id: parentId, p_parent_name: parentName.trim(), p_phone_number: phoneNumber.trim(),
+        p_password: newPassword || null, p_is_active: true
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.message || 'Could not update parent.');
+      $('parentAccountMessage').textContent = data.message || 'Parent account updated.';
+      await loadParentAccounts();
+    } catch (error) { $('parentAccountMessage').textContent = 'Update failed: ' + error.message; }
+    return;
+  }
+  const parentId = removeButton.dataset.removeParent;
+  if (!confirm('Remove this parent account and all child links? Student records will not be deleted.')) return;
+  try {
+    const { data, error } = await supabaseClient.rpc('admin_delete_parent_access', { p_parent_id: parentId });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.message || 'Could not remove parent.');
+    $('parentAccountMessage').textContent = data.message || 'Parent account removed.';
+    await loadParentAccounts();
+  } catch (error) { $('parentAccountMessage').textContent = 'Remove failed: ' + error.message; }
 });
 
 $('parentLoginForm').addEventListener('submit', async (event) => {
