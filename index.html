@@ -405,7 +405,13 @@ th,td{overflow-wrap:anywhere}
       <p class="hint">Choose your assigned class, enter marks for multiple students, then save all entered marks together. Existing marks are kept when a cell is left blank.</p>
       <label for="bulkMarksClass">Class</label><select id="bulkMarksClass"><option value="">Select a class</option></select>
       <div style="overflow-x:auto"><table><thead><tr><th>Student ID</th><th>Student name</th><th>Module 1 /100</th><th>Module 2 /100</th><th>Module 3 /100</th></tr></thead><tbody id="bulkMarksRows"><tr><td colspan="5" class="empty">Select a class to load students.</td></tr></tbody></table></div>
-      <div class="toolbar" style="margin-top:12px"><button id="saveBulkMarks" type="button">Save all entered marks</button><span id="bulkMarksMessage" class="hint" aria-live="polite"></span></div>
+      <div class="toolbar" style="margin-top:12px;flex-wrap:wrap">
+        <button id="saveBulkMarks" type="button">Save all entered marks</button>
+        <button id="exportMarksPdf" type="button" style="background:#b42318">Export PDF</button>
+        <button id="exportMarksExcel" type="button" style="background:#16803c">Export Excel</button>
+        <span id="bulkMarksMessage" class="hint" aria-live="polite"></span>
+      </div>
+      <p class="hint">Exports include the selected class, student IDs, module marks and weighted totals. Save marks first to include the latest changes.</p>
     </section>
     <p id="marksResult" aria-live="polite"></p><p class="hint">Modules 4–7 and second-semester weighting are not configured in this version.</p>
     <div style="overflow-x:auto"><table><thead><tr><th>Student</th><th>M1</th><th>M2</th><th>M3</th><th>Weighted total /100</th><th>Action</th></tr></thead><tbody id="marksRows"></tbody></table></div>
@@ -669,6 +675,66 @@ function renderBulkMarks() {
   }).join('');
 }
 
+function getSelectedClassMarks() {
+  const classId = $('bulkMarksClass').value;
+  if (!classId) {
+    $('bulkMarksMessage').textContent = 'Please select a class before exporting.';
+    return null;
+  }
+  const cls = classes.find(item => item.id === classId);
+  const classStudents = students.filter(student => student.classId === classId)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    cls,
+    rows: classStudents.map(student => {
+      const record = marks.find(item => item.studentDbId === student.dbId);
+      const total = record && record.total != null ? record.total :
+        (record && record.m1 != null && record.m2 != null && record.m3 != null
+          ? record.m1 * 0.55 + record.m2 * 0.34 + record.m3 * 0.11 : null);
+      return { id: student.id, name: student.name,
+        m1: record?.m1 ?? null, m2: record?.m2 ?? null, m3: record?.m3 ?? null, total };
+    })
+  };
+}
+function downloadMarksExcel() {
+  const result = getSelectedClassMarks();
+  if (!result) return;
+  const { cls, rows } = result;
+  const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+  const data = [
+    ['Hidase Lideta Secondary School'],
+    ['Student Marks Report','Academic Year 2019 E.C. / 2026'],
+    ['Grade',cls?.grade ?? '', 'Section',cls?.section ?? ''],
+    ['Student ID','Student Name','Module 1 (55%)','Module 2 (34%)','Module 3 (11%)','Weighted Total /100'],
+    ...rows.map(row => [row.id,row.name,row.m1 ?? '',row.m2 ?? '',row.m3 ?? '',row.total == null ? '' : Number(row.total).toFixed(2)])
+  ];
+  const csv = '\uFEFF' + data.map(row => row.map(quote).join(',')).join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'Hidase_Lideta_Grade_' + (cls?.grade ?? '') + '_' + (cls?.section ?? '') + '_Marks_2019.csv';
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  $('bulkMarksMessage').textContent = 'Excel-compatible marks file exported. Open the CSV file in Microsoft Excel.';
+}
+function exportMarksPdf() {
+  const result = getSelectedClassMarks();
+  if (!result) return;
+  const { cls, rows } = result;
+  const w = window.open('', '_blank');
+  if (!w) {
+    $('bulkMarksMessage').textContent = 'Please allow pop-ups to print the PDF report.';
+    return;
+  }
+  const body = rows.map(row => '<tr><td>' + esc(row.id) + '</td><td>' + esc(row.name) +
+    '</td><td>' + (row.m1 == null ? '—' : Number(row.m1).toFixed(2)) +
+    '</td><td>' + (row.m2 == null ? '—' : Number(row.m2).toFixed(2)) +
+    '</td><td>' + (row.m3 == null ? '—' : Number(row.m3).toFixed(2)) +
+    '</td><td>' + (row.total == null ? 'Pending' : Number(row.total).toFixed(2)) + '</td></tr>').join('');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Student Marks Report</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#172b4d}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #9aa7b5;padding:8px;text-align:left;font-size:12px}th{background:#eaf0f8}footer{margin-top:30px;text-align:center;font-size:11px}@media print{button{display:none}}</style></head><body><h1>Hidase Lideta Secondary School</h1><h2>Student Marks Report</h2><p>Grade ' + esc(cls?.grade ?? '') + ' · Section ' + esc(cls?.section ?? '') + ' · Academic Year 2019 E.C. / 2026</p><table><thead><tr><th>Student ID</th><th>Student Name</th><th>Module 1 (55%)</th><th>Module 2 (34%)</th><th>Module 3 (11%)</th><th>Weighted Total /100</th></tr></thead><tbody>' + body + '</tbody></table><footer>© 2026 YaredTilaye. All rights reserved.</footer><script>window.onload=function(){window.print();};<\/script></body></html>');
+  w.document.close();
+  $('bulkMarksMessage').textContent = 'PDF print window opened. Choose Save as PDF in the print options.';
+}
 async function loadParentAccounts() {
   const { data, error } = await supabaseClient.rpc('admin_list_parent_access');
   if (error) {
@@ -1106,6 +1172,9 @@ $('bulkMarksClass').addEventListener('change', () => {
   $('bulkMarksMessage').textContent = '';
   renderBulkMarks();
 });
+
+$('exportMarksExcel').addEventListener('click', downloadMarksExcel);
+$('exportMarksPdf').addEventListener('click', exportMarksPdf);
 
 $('saveBulkMarks').addEventListener('click', async () => {
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in as school staff.');
