@@ -112,6 +112,12 @@ th,td{overflow-wrap:anywhere}
   #studentReportCard th,#studentReportCard td{font-size:12px;padding:8px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0 12px;resize:vertical}
+.announcement-card{padding:12px;margin:9px 0;border:1px solid #dbeafe;border-radius:10px;background:#f8fbff;overflow-wrap:anywhere}
+.announcement-card.urgent{border:2px solid #dc2626;background:#fff1f2}
+.announcement-urgent-label{display:inline-block;background:#b42318;color:#fff;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:800}
+.announcement-card h4{margin:0 0 6px;color:#12356b}
+.announcement-card.urgent h4{color:#b42318}
 
 
 .performance-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -263,6 +269,10 @@ th,td{overflow-wrap:anywhere}
         <p id="studentPasswordChangeMessage" aria-live="polite"></p>
       </form>
     </section>
+    <section id="studentSchoolAnnouncements" style="background:#fff;border:1px solid #dbeafe">
+      <div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:#12356b">School announcements</h3><button id="refreshStudentSchoolAnnouncements" type="button">Refresh</button></div>
+      <div id="studentSchoolAnnouncementsRows"><p class="empty">Loading school announcements...</p></div>
+    </section>
     <div id="studentPortalResults">
       <h3>My examination results</h3>
       <div style="overflow-x:auto"><table>
@@ -331,6 +341,10 @@ th,td{overflow-wrap:anywhere}
       <p id="parentNotificationsMessage" class="hint"></p>
       <div id="parentNotificationsRows"><p class="empty">No notifications loaded.</p></div>
     </section>
+    <section id="parentSchoolAnnouncements" style="background:#fff;border:1px solid #dbeafe">
+      <div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:#12356b">School announcements</h3><button id="refreshParentSchoolAnnouncements" type="button">Refresh</button></div>
+      <div id="parentSchoolAnnouncementsRows"><p class="empty">Loading school announcements...</p></div>
+    </section>
     <div id="parentPortalChildren"></div>
   </div>
   <footer class="page-footer">© 2026 YaredTilaye. All rights reserved.</footer>
@@ -346,6 +360,10 @@ th,td{overflow-wrap:anywhere}
     <div class="hero-year">Academic Year<br><strong>2019 E.C. / 2026</strong></div>
   </section>
   <div class="notice"><strong>Storage:</strong> Student records, examination marks, and attendance are saved in Supabase.</div>
+  <section id="staffSchoolAnnouncements" style="border:1px solid #dbeafe;background:#fff">
+    <div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:#12356b">School announcements</h3><button id="refreshStaffSchoolAnnouncements" type="button">Refresh</button></div>
+    <div id="staffSchoolAnnouncementsRows"><p class="empty">Loading school announcements...</p></div>
+  </section>
   <div class="stats">
     <div class="card stat"><span class="stat-icon">♙</span><span class="stat-label">Registered students</span><strong id="totalStudents">0</strong><small>Student records</small></div>
     <div class="card stat"><span class="stat-icon">✓</span><span class="stat-label">Attendance records</span><strong id="totalAttendance">0</strong><small>Saved attendance entries</small></div>
@@ -361,6 +379,7 @@ th,td{overflow-wrap:anywhere}
     <button id="scheduleTab" data-tab="schedules" type="button" class="hidden">Schedules & Locks</button>
     <button id="activityLogTab" data-tab="activityLog" type="button" class="hidden">Admin Activity Log</button>
     <button id="parentNotificationsTab" data-tab="parentNotificationsAdmin" type="button" class="hidden">Parent Notifications</button>
+    <button id="schoolAnnouncementsTab" data-tab="schoolAnnouncementsAdmin" type="button" class="hidden">School Announcements</button>
   </nav>
 
   <section id="parentNotificationsAdmin" class="panel">
@@ -385,6 +404,26 @@ th,td{overflow-wrap:anywhere}
       </form>
       <p id="parentAnnouncementStatus" class="hint" aria-live="polite"></p>
     </section>
+  </section>
+
+  <section id="schoolAnnouncementsAdmin" class="panel">
+    <h2>School-wide announcements</h2>
+    <p class="hint">Publish notices for all teachers, students and parents. Urgent notices are highlighted in red. Notices disappear from portals automatically after their expiry date.</p>
+    <section style="background:#f8fbff;border:1px solid #dbeafe">
+      <h3 id="schoolAnnouncementFormHeading">Publish a new announcement</h3>
+      <form id="schoolAnnouncementForm">
+        <input id="schoolAnnouncementId" type="hidden">
+        <label for="schoolAnnouncementTitle">Title</label><input id="schoolAnnouncementTitle" maxlength="120" required>
+        <label for="schoolAnnouncementBody">Message</label><textarea id="schoolAnnouncementBody" maxlength="3000" rows="4" required></textarea>
+        <label for="schoolAnnouncementPriority">Priority</label><select id="schoolAnnouncementPriority"><option value="normal">Normal notice</option><option value="urgent">Urgent notice (red highlight)</option></select>
+        <label for="schoolAnnouncementExpiry">Expiry date and time (optional)</label><input id="schoolAnnouncementExpiry" type="datetime-local">
+        <p class="hint">Leave expiry blank if the notice should remain visible until you delete it.</p>
+        <div class="toolbar"><button id="saveSchoolAnnouncement" type="submit">Publish announcement</button><button id="cancelSchoolAnnouncementEdit" type="button" class="hidden" style="background:#64748b">Cancel edit</button></div>
+      </form>
+      <p id="schoolAnnouncementAdminMessage" class="hint" aria-live="polite"></p>
+    </section>
+    <h3>Published and expired notices</h3>
+    <div id="schoolAnnouncementAdminRows"><p class="empty">Loading announcements...</p></div>
   </section>
 
   <section id="activityLog" class="panel">
@@ -641,6 +680,7 @@ async function showDashboard(profile) {
   $('scheduleTab').classList.toggle('hidden', !isAdmin);
   $('activityLogTab').classList.toggle('hidden', !isAdmin);
   $('parentNotificationsTab').classList.toggle('hidden', !isAdmin);
+  $('schoolAnnouncementsTab').classList.toggle('hidden', !isAdmin);
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
@@ -660,6 +700,8 @@ async function showDashboard(profile) {
   }
   await loadAttendance();
   await loadMarks();
+  await loadPublicSchoolAnnouncements('staffSchoolAnnouncementsRows');
+  if (isAdmin) await loadAdminSchoolAnnouncements();
   render();
 }
 async function loadProfile(session) {
@@ -1715,6 +1757,127 @@ function renderStudentReportCard() {
 
 
 let parentPortalCredentials = null;
+async function loadPublicSchoolAnnouncements(targetId) {
+  const target = $(targetId);
+  if (!target) return;
+  target.innerHTML = '<p class="empty">Loading school announcements...</p>';
+  const { data, error } = await supabaseClient.rpc('school_announcements_public');
+  if (error) {
+    target.innerHTML = '<p class="empty">School announcements are temporarily unavailable.</p>';
+    console.error('School announcements:', error.message);
+    return;
+  }
+  const items = Array.isArray(data) ? data : [];
+  target.innerHTML = items.length ? items.map(item => {
+    const urgent = item.priority === 'urgent';
+    const published = item.published_at ? new Date(item.published_at).toLocaleString() : '';
+    const expiry = item.expires_at ? ' · Expires ' + new Date(item.expires_at).toLocaleString() : '';
+    return '<article class="announcement-card' + (urgent ? ' urgent' : '') + '">' +
+      '<div class="toolbar" style="justify-content:space-between;align-items:flex-start"><h4>' + esc(item.title) + '</h4>' +
+      (urgent ? '<span class="announcement-urgent-label">URGENT</span>' : '<span class="role-pill">NOTICE</span>') + '</div>' +
+      '<p style="margin:7px 0;white-space:pre-wrap">' + esc(item.message) + '</p>' +
+      '<small class="hint">Published ' + esc(published) + esc(expiry) + '</small></article>';
+  }).join('') : '<p class="empty">There are no active school announcements.</p>';
+}
+$('refreshStaffSchoolAnnouncements')?.addEventListener('click', () => loadPublicSchoolAnnouncements('staffSchoolAnnouncementsRows'));
+$('refreshStudentSchoolAnnouncements')?.addEventListener('click', () => loadPublicSchoolAnnouncements('studentSchoolAnnouncementsRows'));
+$('refreshParentSchoolAnnouncements')?.addEventListener('click', () => loadPublicSchoolAnnouncements('parentSchoolAnnouncementsRows'));
+
+async function loadAdminSchoolAnnouncements() {
+  if (currentRole !== 'admin') return;
+  const target = $('schoolAnnouncementAdminRows');
+  target.innerHTML = '<p class="empty">Loading announcements...</p>';
+  const { data, error } = await supabaseClient.rpc('admin_list_school_announcements');
+  if (error) {
+    target.innerHTML = '<p class="empty">Could not load announcements: ' + esc(error.message) + '</p>';
+    return;
+  }
+  const items = Array.isArray(data) ? data : [];
+  const now = Date.now();
+  target.innerHTML = items.length ? items.map(item => {
+    const expired = item.expires_at && new Date(item.expires_at).getTime() <= now;
+    const urgent = item.priority === 'urgent';
+    return '<article class="announcement-card' + (urgent ? ' urgent' : '') + '">' +
+      '<div class="toolbar" style="justify-content:space-between"><strong>' + esc(item.title) + '</strong>' +
+      '<span class="role-pill">' + (expired ? 'EXPIRED' : urgent ? 'URGENT' : 'ACTIVE') + '</span></div>' +
+      '<p style="white-space:pre-wrap">' + esc(item.message) + '</p><small class="hint">Published: ' +
+      esc(new Date(item.published_at).toLocaleString()) + (item.expires_at ? ' · Expires: ' + esc(new Date(item.expires_at).toLocaleString()) : ' · No expiry') +
+      '</small><div class="toolbar" style="margin-top:9px"><button type="button" data-edit-school-announcement="' + esc(item.id) + '">Edit</button>' +
+      '<button type="button" class="danger" data-delete-school-announcement="' + esc(item.id) + '">Delete</button></div></article>';
+  }).join('') : '<p class="empty">No announcements have been published yet.</p>';
+}
+function resetSchoolAnnouncementForm() {
+  $('schoolAnnouncementForm').reset();
+  $('schoolAnnouncementId').value = '';
+  $('schoolAnnouncementFormHeading').textContent = 'Publish a new announcement';
+  $('saveSchoolAnnouncement').textContent = 'Publish announcement';
+  $('cancelSchoolAnnouncementEdit').classList.add('hidden');
+}
+$('cancelSchoolAnnouncementEdit')?.addEventListener('click', resetSchoolAnnouncementForm);
+$('schoolAnnouncementForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (currentRole !== 'admin') return;
+  const button = $('saveSchoolAnnouncement');
+  button.disabled = true;
+  button.textContent = 'Saving...';
+  $('schoolAnnouncementAdminMessage').textContent = '';
+  try {
+    const expiryValue = $('schoolAnnouncementExpiry').value;
+    const { data, error } = await supabaseClient.rpc('admin_save_school_announcement', {
+      p_id: $('schoolAnnouncementId').value || null,
+      p_title: $('schoolAnnouncementTitle').value.trim(),
+      p_message: $('schoolAnnouncementBody').value.trim(),
+      p_priority: $('schoolAnnouncementPriority').value,
+      p_expires_at: expiryValue ? new Date(expiryValue).toISOString() : null
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.message || 'Could not save announcement.');
+    $('schoolAnnouncementAdminMessage').textContent = data.message || 'Announcement saved.';
+    resetSchoolAnnouncementForm();
+    await loadAdminSchoolAnnouncements();
+    await loadPublicSchoolAnnouncements('staffSchoolAnnouncementsRows');
+  } catch (error) {
+    $('schoolAnnouncementAdminMessage').textContent = 'Could not save announcement: ' + error.message;
+  } finally {
+    button.disabled = false;
+    if (!$('schoolAnnouncementId').value) button.textContent = 'Publish announcement';
+    else button.textContent = 'Save changes';
+  }
+});
+$('schoolAnnouncementAdminRows')?.addEventListener('click', async (event) => {
+  const editButton = event.target.closest('[data-edit-school-announcement]');
+  const deleteButton = event.target.closest('[data-delete-school-announcement]');
+  if (currentRole !== 'admin') return;
+  if (editButton) {
+    const { data, error } = await supabaseClient.rpc('admin_list_school_announcements');
+    if (error) return alert('Could not load announcement: ' + error.message);
+    const item = (Array.isArray(data) ? data : []).find(row => row.id === editButton.dataset.editSchoolAnnouncement);
+    if (!item) return alert('Announcement not found. Refresh and try again.');
+    $('schoolAnnouncementId').value = item.id;
+    $('schoolAnnouncementTitle').value = item.title;
+    $('schoolAnnouncementBody').value = item.message;
+    $('schoolAnnouncementPriority').value = item.priority;
+    $('schoolAnnouncementExpiry').value = item.expires_at ? new Date(new Date(item.expires_at).getTime() - new Date(item.expires_at).getTimezoneOffset()*60000).toISOString().slice(0,16) : '';
+    $('schoolAnnouncementFormHeading').textContent = 'Edit announcement';
+    $('saveSchoolAnnouncement').textContent = 'Save changes';
+    $('cancelSchoolAnnouncementEdit').classList.remove('hidden');
+    $('schoolAnnouncementForm').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  if (deleteButton) {
+    if (!confirm('Delete this school announcement? It will disappear from all portals.')) return;
+    deleteButton.disabled = true;
+    const { data, error } = await supabaseClient.rpc('admin_delete_school_announcement', { p_id: deleteButton.dataset.deleteSchoolAnnouncement });
+    if (error || !data?.ok) {
+      alert('Could not delete announcement: ' + (error?.message || data?.message || 'Please try again.'));
+      deleteButton.disabled = false;
+      return;
+    }
+    await loadAdminSchoolAnnouncements();
+    await loadPublicSchoolAnnouncements('staffSchoolAnnouncementsRows');
+    $('schoolAnnouncementAdminMessage').textContent = data.message || 'Announcement deleted.';
+  }
+});
+
 async function loadParentNotifications() {
   if (!parentPortalCredentials) return;
   $('parentNotificationsMessage').textContent = 'Loading notifications...';
@@ -1896,6 +2059,7 @@ $('parentLoginForm').addEventListener('submit', async (event) => {
     $('parentPortalWelcome').textContent = 'Welcome, ' + (data.parent?.name || 'Parent');
     parentPortalCredentials = { phone: $('parentLoginPhone').value.trim(), password: $('parentLoginPassword').value };
     await loadParentNotifications();
+    await loadPublicSchoolAnnouncements('parentSchoolAnnouncementsRows');
     const children = Array.isArray(data.children) ? data.children : [];
     $('parentPortalChildren').innerHTML = children.length ? children.map(child => {
       const marksRows = Array.isArray(child.marks) ? child.marks : [];
@@ -1974,6 +2138,7 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     $('portalStudentClass').textContent = data.student.grade ? 'Grade ' + data.student.grade + ' · ' + (data.student.section || '—') : 'Not assigned';
     $('portalStudentYear').textContent = data.student.academic_year || '—';
     renderStudentPortalMarks(data.marks);
+    await loadPublicSchoolAnnouncements('studentSchoolAnnouncementsRows');
     await loadStudentPortalAttendance();
     // Password changes are optional. Students can view results immediately.
     $('studentPasswordChangePanel').classList.add('hidden');
