@@ -380,6 +380,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
     <button id="activityLogTab" data-tab="activityLog" type="button" class="hidden">Admin Activity Log</button>
     <button id="parentNotificationsTab" data-tab="parentNotificationsAdmin" type="button" class="hidden">Parent Notifications</button>
     <button id="schoolAnnouncementsTab" data-tab="schoolAnnouncementsAdmin" type="button" class="hidden">School Announcements</button>
+    <button id="examManagementTab" data-tab="examManagement" type="button">Exams</button>
   </nav>
 
   <section id="parentNotificationsAdmin" class="panel">
@@ -424,6 +425,45 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
     </section>
     <h3>Published and expired notices</h3>
     <div id="schoolAnnouncementAdminRows"><p class="empty">Loading announcements...</p></div>
+  </section>
+
+  <section id="examManagement" class="panel">
+    <h2>Online Examination & Quiz System</h2>
+    <p class="hint">Create online exams for your classes. Drafts are editable; published exams become available to students when their scheduled time begins.</p>
+    <section style="background:#f8fbff;border:1px solid #dbeafe">
+      <h3 id="examFormHeading">Create a new exam</h3>
+      <form id="examForm" class="data-form">
+        <input id="examEditId" type="hidden">
+        <div><label for="examTitle">Exam title</label><input id="examTitle" maxlength="160" placeholder="e.g. Module 1 Quiz" required></div>
+        <div><label for="examClass">Class</label><select id="examClass" required><option value="">Select class</option></select></div>
+        <div><label for="examYear">Academic year</label><input id="examYear" value="2019 E.C." required></div>
+        <div><label for="examDuration">Duration (minutes)</label><input id="examDuration" type="number" min="1" max="240" value="30" required></div>
+        <div><label for="examStarts">Start date and time</label><input id="examStarts" type="datetime-local" required></div>
+        <div><label for="examEnds">End date and time</label><input id="examEnds" type="datetime-local" required></div>
+        <div style="grid-column:1/-1"><label for="examDescription">Instructions / description</label><textarea id="examDescription" maxlength="2000" rows="3"></textarea></div>
+        <div><label><input id="examResultsVisible" type="checkbox" style="width:auto;margin-right:6px">Show score after student submits</label></div>
+        <div class="toolbar"><button id="saveExamButton" type="submit">Save exam draft</button><button id="cancelExamEdit" type="button" class="hidden" style="background:#64748b">Cancel edit</button></div>
+      </form>
+      <p id="examFormMessage" class="hint" aria-live="polite"></p>
+    </section>
+    <section style="background:#fff;border:1px solid #dbeafe">
+      <h3>Question editor</h3>
+      <p id="examQuestionContext" class="hint">Save an exam draft, then select Manage questions below.</p>
+      <form id="examQuestionForm" class="data-form">
+        <div style="grid-column:1/-1"><label for="examQuestionText">Question</label><textarea id="examQuestionText" maxlength="2000" rows="3" required></textarea></div>
+        <div><label for="examQuestionType">Question type</label><select id="examQuestionType"><option value="multiple_choice">Multiple choice</option><option value="true_false">True / False</option></select></div>
+        <div><label for="examQuestionPoints">Points</label><input id="examQuestionPoints" type="number" min="0.01" max="100" step="0.01" value="1" required></div>
+        <div id="examOptionsWrap" style="grid-column:1/-1"><label for="examQuestionOptions">Options (one per line, 2–6)</label><textarea id="examQuestionOptions" rows="4" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea></div>
+        <div><label for="examCorrectAnswer">Correct answer</label><input id="examCorrectAnswer" required placeholder="Type the exact correct option"></div>
+        <div style="align-self:end"><button id="saveExamQuestionButton" type="submit" disabled>Add question</button></div>
+      </form>
+      <p id="examQuestionMessage" class="hint" aria-live="polite"></p>
+      <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Question</th><th>Type</th><th>Points</th><th>Action</th></tr></thead><tbody id="examQuestionRows"><tr><td colspan="5" class="empty">Choose a draft exam to manage its questions.</td></tr></tbody></table></div>
+    </section>
+    <h3>Exams and quizzes</h3>
+    <div class="toolbar"><button id="refreshExamsButton" type="button">Refresh exams</button></div>
+    <p id="examListMessage" class="hint" aria-live="polite"></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Exam</th><th>Class</th><th>Schedule</th><th>Duration</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead><tbody id="examRows"><tr><td colspan="7" class="empty">Loading exams...</td></tr></tbody></table></div>
   </section>
 
   <section id="activityLog" class="panel">
@@ -681,12 +721,15 @@ async function showDashboard(profile) {
   $('activityLogTab').classList.toggle('hidden', !isAdmin);
   $('parentNotificationsTab').classList.toggle('hidden', !isAdmin);
   $('schoolAnnouncementsTab').classList.toggle('hidden', !isAdmin);
+  $('examManagementTab').classList.toggle('hidden', !['admin','teacher'].includes(currentRole));
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
   $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(cls => '<option value="'+esc(cls.id)+'">Grade '+cls.grade+' · '+esc(cls.section)+'</option>').join('');
   await loadTeacherAssignments();
+  populateExamClassOptions();
+  await loadStaffExams();
   if (isAdmin) {
     const dueResult = await supabaseClient.rpc('admin_process_due_student_deactivations');
     if (dueResult.error) console.warn('Scheduled deactivation processing:', dueResult.error.message);
@@ -1174,6 +1217,165 @@ document.querySelectorAll('[data-tab]').forEach((button) => {
     document.querySelectorAll('.panel').forEach((panel) => panel.classList.toggle('show', panel.id === button.dataset.tab));
   });
 });
+
+let activeQuestionExamId = null;
+let staffExams = [];
+function localDateTimeValue(date) {
+  const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0,16);
+}
+function populateExamClassOptions() {
+  const allowed = currentRole === 'admin' ? classes : classes.filter(cls =>
+    teacherAssignments.some(a => a.class_id === cls.id && a.teacher_id === currentProfile?.id)
+  );
+  $('examClass').innerHTML = '<option value="">Select class</option>' + allowed.map(cls =>
+    '<option value="' + esc(cls.id) + '">Grade ' + esc(cls.grade) + ' · ' + esc(cls.section) + ' (' + esc(cls.academic_year) + ')</option>'
+  ).join('');
+}
+function resetExamForm() {
+  $('examForm').reset();
+  $('examEditId').value = '';
+  $('examYear').value = '2019 E.C.';
+  $('examDuration').value = '30';
+  $('examFormHeading').textContent = 'Create a new exam';
+  $('saveExamButton').textContent = 'Save exam draft';
+  $('cancelExamEdit').classList.add('hidden');
+}
+async function loadStaffExams() {
+  if (!['admin','teacher'].includes(currentRole)) return;
+  $('examListMessage').textContent = 'Loading exams...';
+  const {data,error} = await supabaseClient.rpc('staff_list_exams');
+  if(error) {
+    $('examListMessage').textContent = 'Could not load exams: ' + error.message;
+    $('examRows').innerHTML = '<tr><td colspan="7" class="empty">Exam list unavailable.</td></tr>';
+    return;
+  }
+  staffExams = Array.isArray(data) ? data : [];
+  $('examRows').innerHTML = staffExams.length ? staffExams.map(exam => {
+    const cls = 'Grade ' + exam.grade + ' · ' + exam.section;
+    const schedule = new Date(exam.starts_at).toLocaleString() + ' – ' + new Date(exam.ends_at).toLocaleString();
+    const actions = (exam.status === 'draft'
+      ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit</button> <button type="button" data-publish-exam="' + esc(exam.id) + '">Publish</button>'
+      : exam.status === 'published' ? '<button type="button" data-close-exam="' + esc(exam.id) + '">Close exam</button>' : '<span class="hint">Closed</span>');
+    return '<tr><td><b>' + esc(exam.title) + '</b><small style="display:block;color:#64748b">' + esc(exam.academic_year) + '</small></td><td>' + esc(cls) +
+      '</td><td>' + esc(schedule) + '</td><td>' + esc(exam.duration_minutes) + ' min</td><td>' + esc(exam.question_count) +
+      '</td><td>' + esc(exam.status.toUpperCase()) + '</td><td>' + actions + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="empty">No exams created yet. Create your first exam above.</td></tr>';
+  $('examListMessage').textContent = staffExams.length + ' exam(s) found.';
+}
+async function loadExamQuestions(examId) {
+  activeQuestionExamId = examId;
+  const exam = staffExams.find(item => item.id === examId);
+  $('examQuestionContext').textContent = exam ? 'Managing questions for: ' + exam.title : 'Managing exam questions';
+  $('saveExamQuestionButton').disabled = !exam || exam.status !== 'draft';
+  $('examQuestionMessage').textContent = '';
+  const {data,error} = await supabaseClient.rpc('staff_list_exam_questions',{p_exam_id:examId});
+  if(error) {
+    $('examQuestionRows').innerHTML = '<tr><td colspan="5" class="empty">Could not load questions: ' + esc(error.message) + '</td></tr>';
+    return;
+  }
+  const questions = Array.isArray(data) ? data : [];
+  $('examQuestionRows').innerHTML = questions.length ? questions.map((q,i) =>
+    '<tr><td>' + (i+1) + '</td><td>' + esc(q.question_text) + '</td><td>' + (q.question_type === 'true_false' ? 'True / False' : 'Multiple choice') +
+    '</td><td>' + esc(q.points) + '</td><td>' + (exam?.status === 'draft' ? '<button type="button" class="danger" data-delete-exam-question="' + esc(q.id) + '">Delete</button>' : '—') + '</td></tr>'
+  ).join('') : '<tr><td colspan="5" class="empty">No questions yet. Add the first question above.</td></tr>';
+  $('examQuestionForm').scrollIntoView({behavior:'smooth',block:'center'});
+}
+$('examForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!['admin','teacher'].includes(currentRole)) return;
+  const starts = new Date($('examStarts').value), ends = new Date($('examEnds').value);
+  if(!Number.isFinite(starts.getTime()) || !Number.isFinite(ends.getTime()) || ends<=starts) {
+    $('examFormMessage').textContent='Please enter a valid schedule. The end must be after the start.'; return;
+  }
+  const button=$('saveExamButton'); button.disabled=true; button.textContent='Saving...';
+  try {
+    const {data,error}=await supabaseClient.rpc('staff_save_exam',{
+      p_id:$('examEditId').value || null,p_title:$('examTitle').value.trim(),
+      p_description:$('examDescription').value.trim(),p_class_id:$('examClass').value,
+      p_academic_year:$('examYear').value.trim(),p_starts_at:starts.toISOString(),p_ends_at:ends.toISOString(),
+      p_duration_minutes:Number($('examDuration').value),p_results_visible:$('examResultsVisible').checked
+    });
+    if(error) throw error;
+    $('examFormMessage').textContent='Exam draft saved. Now add questions below.';
+    resetExamForm();
+    await loadStaffExams();
+    if(data) await loadExamQuestions(data);
+  } catch(error) { $('examFormMessage').textContent='Could not save exam: '+error.message; }
+  finally { button.disabled=false; button.textContent='Save exam draft'; }
+});
+$('cancelExamEdit').addEventListener('click',resetExamForm);
+$('examQuestionType').addEventListener('change',()=>{
+  const tf=$('examQuestionType').value==='true_false';
+  $('examOptionsWrap').classList.toggle('hidden',tf);
+  if(tf) { $('examQuestionOptions').value='True\nFalse'; $('examCorrectAnswer').placeholder='Enter True or False'; }
+  else { $('examQuestionOptions').value=''; $('examCorrectAnswer').placeholder='Type the exact correct option'; }
+});
+$('examQuestionForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!activeQuestionExamId || !['admin','teacher'].includes(currentRole)) return;
+  const type=$('examQuestionType').value;
+  const options=type==='true_false'?['True','False']:$('examQuestionOptions').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  const correct=$('examCorrectAnswer').value.trim();
+  if(type==='multiple_choice' && (options.length<2 || options.length>6)) {
+    $('examQuestionMessage').textContent='Enter between 2 and 6 options, one per line.'; return;
+  }
+  if(!options.includes(correct)) { $('examQuestionMessage').textContent='Correct answer must exactly match one of the options.'; return; }
+  const button=$('saveExamQuestionButton'); button.disabled=true; button.textContent='Saving...';
+  try {
+    const {error}=await supabaseClient.rpc('staff_save_exam_question',{
+      p_id:null,p_exam_id:activeQuestionExamId,p_question_text:$('examQuestionText').value.trim(),
+      p_question_type:type,p_options:options,p_correct_answer:correct,
+      p_points:Number($('examQuestionPoints').value),p_position:($('examQuestionRows').querySelectorAll('tr').length||0)+1
+    });
+    if(error) throw error;
+    $('examQuestionForm').reset(); $('examQuestionPoints').value='1';
+    $('examQuestionType').dispatchEvent(new Event('change'));
+    $('examQuestionMessage').textContent='Question saved.';
+    await loadExamQuestions(activeQuestionExamId); await loadStaffExams();
+  } catch(error) { $('examQuestionMessage').textContent='Could not save question: '+error.message; }
+  finally { button.disabled=false; button.textContent='Add question'; }
+});
+$('examRows').addEventListener('click',async event=>{
+  const manage=event.target.closest('[data-manage-exam]');
+  const edit=event.target.closest('[data-edit-exam]');
+  const publish=event.target.closest('[data-publish-exam]');
+  const close=event.target.closest('[data-close-exam]');
+  if(manage) { await loadExamQuestions(manage.dataset.manageExam); return; }
+  if(edit) {
+    const exam=staffExams.find(x=>x.id===edit.dataset.editExam); if(!exam) return;
+    $('examEditId').value=exam.id; $('examTitle').value=exam.title; $('examDescription').value=exam.description||'';
+    $('examClass').value=exam.class_id; $('examYear').value=exam.academic_year;
+    $('examDuration').value=exam.duration_minutes; $('examStarts').value=localDateTimeValue(new Date(exam.starts_at));
+    $('examEnds').value=localDateTimeValue(new Date(exam.ends_at)); $('examResultsVisible').checked=exam.results_visible;
+    $('examFormHeading').textContent='Edit exam draft'; $('saveExamButton').textContent='Save changes';
+    $('cancelExamEdit').classList.remove('hidden'); $('examForm').scrollIntoView({behavior:'smooth'}); return;
+  }
+  if(publish) {
+    if(!confirm('Publish this exam? Students will be able to start it during the scheduled time.')) return;
+    publish.disabled=true;
+    const {data,error}=await supabaseClient.rpc('staff_publish_exam',{p_exam_id:publish.dataset.publishExam});
+    if(error) alert('Could not publish exam: '+error.message);
+    else { $('examListMessage').textContent='Exam published successfully.'; await loadStaffExams(); }
+    return;
+  }
+  if(close) {
+    if(!confirm('Close this exam now? Students will no longer be able to start or continue it.')) return;
+    close.disabled=true;
+    const {data,error}=await supabaseClient.rpc('staff_close_exam',{p_exam_id:close.dataset.closeExam});
+    if(error) alert('Could not close exam: '+error.message);
+    else { $('examListMessage').textContent='Exam closed.'; await loadStaffExams(); }
+  }
+});
+$('examQuestionRows').addEventListener('click',async event=>{
+  const button=event.target.closest('[data-delete-exam-question]'); if(!button || !activeQuestionExamId) return;
+  if(!confirm('Delete this question from the draft exam?')) return;
+  button.disabled=true;
+  const {error}=await supabaseClient.rpc('staff_delete_exam_question',{p_question_id:button.dataset.deleteExamQuestion});
+  if(error) { alert('Could not delete question: '+error.message); button.disabled=false; return; }
+  await loadExamQuestions(activeQuestionExamId); await loadStaffExams();
+});
+$('refreshExamsButton').addEventListener('click',loadStaffExams);
 
 async function loadActivityLogs() {
   if (currentRole !== 'admin') return;
