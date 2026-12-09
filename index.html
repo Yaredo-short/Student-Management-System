@@ -175,6 +175,7 @@ th,td{overflow-wrap:anywhere}
   <select id="loginRole">
     <option value="staff">Admin / Teacher</option>
     <option value="student">Student</option>
+    <option value="parent">Parent</option>
   </select>
   <section id="staffLoginSection" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
     <h3 style="margin:0 0 8px;color:#12356b">Admin / Teacher Login</h3>
@@ -193,6 +194,16 @@ th,td{overflow-wrap:anywhere}
       <label for="portalStudentPassword">Password</label><input id="portalStudentPassword" type="password" autocomplete="current-password" required>
       <button id="studentLoginButton" type="submit">Student Login</button>
       <p id="studentLoginMessage" aria-live="polite"></p>
+    </form>
+  </section>
+  <section id="parentLoginSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
+    <h3 style="margin:0 0 8px;color:#12356b">Parent Login</h3>
+    <p class="hint">Parents: sign in using your registered phone number and password.</p>
+    <form id="parentLoginForm">
+      <label for="parentLoginPhone">Phone number</label><input id="parentLoginPhone" type="tel" autocomplete="username" placeholder="+2519..." required>
+      <label for="parentLoginPassword">Password</label><input id="parentLoginPassword" type="password" autocomplete="current-password" required>
+      <button id="parentLoginButton" type="submit">Parent Login</button>
+      <p id="parentLoginMessage" aria-live="polite"></p>
     </form>
   </section>
 </div>
@@ -267,6 +278,16 @@ th,td{overflow-wrap:anywhere}
   <footer class="page-footer">© 2026 YaredTilaye. All rights reserved.</footer>
 </div>
 
+<div id="parentPortal" class="login-overlay hidden">
+  <div id="parentPortalMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div>
+  <div class="login-card" style="max-width:900px;max-height:90vh;overflow:auto">
+    <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">Parent Portal</h2><p class="hint" id="parentPortalWelcome">Welcome</p></div><button id="parentPortalLogout" type="button" class="danger">Log out</button></div>
+    <p class="hint">View your linked children's examination marks and attendance records.</p>
+    <div id="parentPortalChildren"></div>
+  </div>
+  <footer class="page-footer">© 2026 YaredTilaye. All rights reserved.</footer>
+</div>
+
 <main id="appMain" class="wrap hidden">
   <section class="dashboard-hero">
     <div>
@@ -333,6 +354,20 @@ th,td{overflow-wrap:anywhere}
       </form>
       <div class="toolbar"><button id="cancelStudentEdit" type="button" class="hidden" style="background:#64748b">Cancel edit</button></div>
       <p id="studentFormMessage" class="hint" aria-live="polite"></p>
+      <section id="adminParentTools" style="margin-top:18px">
+        <h3>Parent account management <span class="role-pill">Admin only</span></h3>
+        <p class="hint">Create a parent login and link one child. Use the same phone number to link more children to the same parent account.</p>
+        <form id="parentAccountForm" class="data-form">
+          <div><label for="parentAccountName">Parent full name</label><input id="parentAccountName" required></div>
+          <div><label for="parentAccountPhone">Phone number</label><input id="parentAccountPhone" type="tel" placeholder="+2519..." required></div>
+          <div><label for="parentAccountPassword">Password (8–72 characters)</label><input id="parentAccountPassword" type="password" minlength="8" maxlength="72" required></div>
+          <div><label for="parentAccountStudent">Link child</label><select id="parentAccountStudent" required><option value="">Select student...</option></select></div>
+          <div style="align-self:end"><button id="saveParentAccount" type="submit">Save parent account</button></div>
+        </form>
+        <p id="parentAccountMessage" class="hint" aria-live="polite"></p>
+        <h4>Registered parent links</h4>
+        <div style="overflow-x:auto"><table><thead><tr><th>Parent</th><th>Phone</th><th>Child</th><th>Class</th><th>Status</th></tr></thead><tbody id="parentAccountRows"><tr><td colspan="5" class="empty">No parent accounts loaded.</td></tr></tbody></table></div>
+      </section>
     </div>
     <label for="studentSearch">Search students</label>
     <input id="studentSearch" placeholder="Search by name, student ID, grade or section">
@@ -459,11 +494,13 @@ async function showDashboard(profile) {
   const isAdmin = currentRole === 'admin';
   $('adminStudentTools').classList.toggle('hidden', !isAdmin);
   $('assignmentTab').classList.toggle('hidden', !isAdmin);
+  $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
   await loadTeacherAssignments();
   await loadStudents();
+  if (isAdmin) await loadParentAccounts();
   await loadAttendance();
   await loadMarks();
   render();
@@ -1136,9 +1173,13 @@ $('marksRows').addEventListener('click', async (event) => {
 $('loginRole').addEventListener('change', () => {
   const studentSelected = $('loginRole').value === 'student';
   $('staffLoginSection').classList.toggle('hidden', studentSelected);
+  const parentSelected = $('loginRole').value === 'parent';
+  $('staffLoginSection').classList.toggle('hidden', studentSelected || parentSelected);
   $('studentLoginSection').classList.toggle('hidden', !studentSelected);
+  $('parentLoginSection').classList.toggle('hidden', !parentSelected);
   $('loginMessage').textContent = '';
   $('studentLoginMessage').textContent = '';
+  $('parentLoginMessage').textContent = '';
 });
 
 
