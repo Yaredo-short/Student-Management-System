@@ -339,7 +339,7 @@ th,td{overflow-wrap:anywhere}
     <div class="notice">Security: the administrator can reset passwords but cannot view existing passwords. Give temporary passwords privately. Students should change their temporary password after signing in.</div>
   </section>
 
-  <section id="dashboard" class="panel show">  <section id="schedules" class="panel">
+  <section id="schedules" class="panel">
     <h2>Mark-entry schedule & student deactivation</h2>
     <p class="hint">Admin only. Teachers can enter marks only during the scheduled window. Final submission locks the class; admin can reopen it by changing the schedule.</p>
     <section style="background:#f8fbff;border:1px solid #dbeafe">
@@ -366,6 +366,8 @@ th,td{overflow-wrap:anywhere}
     </section>
   </section>
 
+
+  <section id="dashboard" class="panel show">
 
     <h2 id="dashboardTitle">Performance Dashboard</h2>
     <p class="hint">Live summaries calculated from student marks and attendance saved in Supabase.</p>
@@ -719,7 +721,6 @@ async function loadMarks() {
   });
 }
 
-function renderBulkMarks() {
 function markScheduleForClass(classId, year='2019 E.C.', semester=1) {
   return markSchedules.find(item => item.class_id === classId && item.academic_year === year && Number(item.semester) === Number(semester));
 }
@@ -770,7 +771,7 @@ $('markScheduleForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(currentRole!=='admin')return;
   const classId=$('scheduleClass').value, year=$('scheduleYear').value.trim(), semester=Number($('scheduleSemester').value);
-  const toIso=id=>$(id).value?new Date($ (id).value).toISOString():null;
+  const toIso=id=>$(id).value?new Date($(id).value).toISOString():null;
   let opens,closes;
   try{opens=toIso('scheduleOpens');closes=toIso('scheduleCloses');}catch(e){$('markScheduleMessage').textContent='Enter valid opening and closing dates.';return;}
   const button=$('saveMarkSchedule');button.disabled=true;button.textContent='Saving...';
@@ -809,6 +810,8 @@ $('submitFinalMarks').addEventListener('click',async()=>{
   if(!classId){$('bulkMarksMessage').textContent='Select a class first.';return;}
   if(!confirm('Submit final marks for this class and lock teacher mark editing? Admin can reopen the schedule later.'))return;
   const {data,error}=await supabaseClient.rpc('teacher_submit_final_marks',{p_class_id:classId,p_academic_year:'2019 E.C.',p_semester:1});
+
+function renderBulkMarks() {
   if(error||!data?.ok){$('bulkMarksMessage').textContent='Could not submit final marks: '+(error?.message||data?.message||'Unknown error');return;}
   $('bulkMarksMessage').textContent=data.message;await loadMarkSchedules();renderBulkMarks();
 });
@@ -970,6 +973,7 @@ function render() {
       }).join('')
     : '<tr><td colspan="6" class="empty">No marks recorded in the database yet.</td></tr>';
   renderPerformanceDashboard();
+  updateMarkEntryControls();
 }
 
 function renderPerformanceDashboard() {
@@ -1420,6 +1424,7 @@ $('marksForm').addEventListener('submit', async (event) => {
   }
 });
 
+$('marksStudent').addEventListener('change', updateMarkEntryControls);
 $('bulkMarksClass').addEventListener('change', () => {
   $('bulkMarksMessage').textContent = '';
   renderBulkMarks();
