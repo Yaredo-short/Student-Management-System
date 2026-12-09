@@ -313,7 +313,15 @@ th,td{overflow-wrap:anywhere}
     <button id="assignmentTab" data-tab="assignments" type="button" class="hidden">Teacher assignments</button>
     <button id="accountManagementTab" data-tab="accounts" type="button" class="hidden">Account & Passwords</button>
     <button id="scheduleTab" data-tab="schedules" type="button" class="hidden">Schedules & Locks</button>
+    <button id="activityLogTab" data-tab="activityLog" type="button" class="hidden">Admin Activity Log</button>
   </nav>
+
+  <section id="activityLog" class="panel">
+    <h2>Admin Activity Log</h2>
+    <p class="hint">A secure record of account, student, attendance and marks changes. Passwords and password hashes are never recorded.</p>
+    <div class="toolbar"><button id="refreshActivityLog" type="button">Refresh activity</button><span id="activityLogMessage" class="hint" aria-live="polite"></span></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Date & time</th><th>By</th><th>Action</th><th>Record</th><th>Changed fields</th></tr></thead><tbody id="activityLogRows"><tr><td colspan="5" class="empty">Activity will appear here.</td></tr></tbody></table></div>
+  </section>
 
   <section id="accounts" class="panel">
     <h2>Account & Password Management</h2>
@@ -560,6 +568,7 @@ async function showDashboard(profile) {
   $('assignmentTab').classList.toggle('hidden', !isAdmin);
   $('accountManagementTab').classList.toggle('hidden', !isAdmin);
   $('scheduleTab').classList.toggle('hidden', !isAdmin);
+  $('activityLogTab').classList.toggle('hidden', !isAdmin);
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
@@ -575,6 +584,7 @@ async function showDashboard(profile) {
   if (isAdmin) {
     await loadParentAccounts();
     await loadAccountManagement();
+    await loadActivityLogs();
   }
   await loadAttendance();
   await loadMarks();
@@ -1049,6 +1059,34 @@ document.querySelectorAll('[data-tab]').forEach((button) => {
     document.querySelectorAll('.panel').forEach((panel) => panel.classList.toggle('show', panel.id === button.dataset.tab));
   });
 });
+
+async function loadActivityLogs() {
+  if (currentRole !== 'admin') return;
+  const message = $('activityLogMessage');
+  const rows = $('activityLogRows');
+  if (message) message.textContent = 'Loading activity...';
+  if (rows) rows.innerHTML = '<tr><td colspan="5" class="empty">Loading...</td></tr>';
+  try {
+    const { data, error } = await supabaseClient.rpc('admin_list_activity_logs', { p_limit: 250 });
+    if (error) throw error;
+    const logs = Array.isArray(data) ? data : [];
+    if (rows) rows.innerHTML = logs.length ? logs.map(item => {
+      const date = item.occurred_at ? new Date(item.occurred_at).toLocaleString() : '—';
+      const action = String(item.action || '').toUpperCase();
+      const color = action === 'DELETE' ? '#b91c1c' : action === 'CREATE' ? '#15803d' : '#1d4ed8';
+      const fields = Array.isArray(item.changed_fields) ? item.changed_fields.join(', ') : '';
+      return '<tr><td>' + esc(date) + '</td><td>' + esc(item.actor_name || 'System') +
+        (item.actor_role ? '<small style="display:block;color:#64748b">' + esc(item.actor_role) + '</small>' : '') +
+        '</td><td><b style="color:' + color + '">' + esc(action) + '</b><small style="display:block;color:#64748b">' + esc(item.entity_type || '') +
+        '</small></td><td>' + esc(item.entity_label || item.entity_id || 'Record') + '</td><td>' + esc(fields || '—') + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="empty">No recorded activity yet. New changes will appear here.</td></tr>';
+    if (message) message.textContent = 'Showing ' + logs.length + ' recent activities.';
+  } catch (error) {
+    if (message) message.textContent = 'Could not load activity: ' + error.message;
+    if (rows) rows.innerHTML = '<tr><td colspan="5" class="empty">Activity log is unavailable.</td></tr>';
+  }
+}
+$('refreshActivityLog')?.addEventListener('click', loadActivityLogs);
 
 async function loadAccountManagement() {
   if (currentRole !== 'admin') return;
