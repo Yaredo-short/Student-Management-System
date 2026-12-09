@@ -338,7 +338,7 @@ th,td{overflow-wrap:anywhere}
     <input id="studentSearch" placeholder="Search by name, student ID, grade or section">
     <label for="studentClassFilter">Filter by class</label><select id="studentClassFilter"><option value="">All classes</option></select>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>Avatar</th><th>Student ID</th><th>Name</th><th>Grade</th><th>Section</th><th id="studentActionHeading">Action</th></tr></thead>
+      <thead><tr><th>Avatar</th><th>Student ID</th><th>Name</th><th>Grade</th><th>Section</th><th>Status</th><th id="studentActionHeading">Action</th></tr></thead>
       <tbody id="studentRows"></tbody>
     </table></div>
     <p id="studentCountHint" class="hint"></p>
@@ -551,7 +551,7 @@ function renderTeacherAssignments() {
 
 async function loadStudents() {
   const { data, error } = await supabaseClient.from('students')
-    .select('id, student_code, full_name, class_id')
+    .select('id, student_code, full_name, class_id, is_active')
     .order('full_name');
   if (error) {
     console.error('Student loading error:', error.message);
@@ -567,7 +567,8 @@ async function loadStudents() {
       name: row.full_name,
       grade: cls ? 'Grade ' + cls.grade : 'Unassigned',
       section: cls ? cls.section : '—',
-      classId: row.class_id
+      classId: row.class_id,
+      isActive: row.is_active !== false
     };
   });
 }
@@ -647,16 +648,17 @@ function render() {
   $('studentClassFilter').value = classes.some(cls => cls.id === previousClassFilter) ? previousClassFilter : '';
   $('studentRows').innerHTML = visibleStudents.length
     ? visibleStudents.map((student) => {
+        const status = student.isActive ? '<span class="role-pill">Active</span>' : '<span class="role-pill" style="background:#fee2e2;color:#991b1b">Inactive</span>';
         const action = currentRole === 'admin'
-          ? '<button type="button" data-edit-student="' + esc(student.dbId) + '">Edit</button> <button class="danger" type="button" data-remove-student="' + esc(student.dbId) + '">Remove</button>'
+          ? '<button type="button" data-toggle-student="' + esc(student.dbId) + '" data-next-active="' + (!student.isActive) + '">' + (student.isActive ? 'Deactivate' : 'Activate') + '</button> <button type="button" data-edit-student="' + esc(student.dbId) + '">Edit</button> <button class="danger" type="button" data-remove-student="' + esc(student.dbId) + '">Remove</button>'
           : '<span class="hint">View only</span>';
         return '<tr><td><span class="student-emoji" aria-label="Student avatar">' + studentEmoji(student.id) + '</span></td><td>' + esc(student.id) + '</td><td>' + esc(student.name) +
           '</td><td>' + esc(student.grade) + '</td><td>' + esc(student.section) +
-          '</td><td>' + action + '</td></tr>';
+          '</td><td>' + status + '</td><td>' + action + '</td></tr>';
       }).join('')
-    : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
+    : '<tr><td colspan="7" class="empty">No students found.</td></tr>';
   $('studentCountHint').textContent = students.length + ' student record(s) loaded from Supabase.';
-  const options = students.map((student) =>
+  const options = students.filter(student => student.isActive).map((student) =>
     '<option value="' + esc(student.id) + '">' + esc(student.name) + ' · ' + esc(student.id) + '</option>'
   ).join('');
   $('attendanceStudent').innerHTML = options || '<option value="">No students available</option>';
@@ -896,6 +898,25 @@ function resetStudentEditor() {
 $('cancelStudentEdit').addEventListener('click', resetStudentEditor);
 
 $('studentRows').addEventListener('click', async (event) => {
+  const toggleButton = event.target.closest('[data-toggle-student]');
+  if (toggleButton) {
+    if (currentRole !== 'admin') return alert('Only administrators can change student account status.');
+    const nextActive = toggleButton.dataset.nextActive === 'true';
+    const student = students.find(item => item.dbId === toggleButton.dataset.toggleStudent);
+    if (!student) return;
+    if (!confirm((nextActive ? 'Activate' : 'Deactivate') + ' ' + student.name + '? ' + (nextActive ? 'The student will be able to log in again.' : 'The student will no longer be able to log in. Existing marks and attendance will be kept.'))) return;
+    toggleButton.disabled = true;
+    try {
+      const { data, error } = await supabaseClient.rpc('admin_set_student_status', { p_student_id: student.dbId, p_is_active: nextActive });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.message || 'Could not update account status.');
+      await loadStudents(); render();
+    } catch (error) {
+      alert('Could not change student status: ' + error.message);
+      toggleButton.disabled = false;
+    }
+    return;
+  }
   const editButton = event.target.closest('[data-edit-student]');
   if (editButton) {
     if (currentRole !== 'admin') return alert('Only administrators can edit student details.');
