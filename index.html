@@ -285,6 +285,11 @@ th,td{overflow-wrap:anywhere}
   <div class="login-card" style="max-width:900px;max-height:90vh;overflow:auto">
     <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">Parent Portal</h2><p class="hint" id="parentPortalWelcome">Welcome</p></div><button id="parentPortalLogout" type="button" class="danger">Log out</button></div>
     <p class="hint">View your linked children's examination marks and attendance records.</p>
+    <section id="parentNotifications" style="background:#f8fbff;border:1px solid #dbeafe">
+      <div class="toolbar" style="justify-content:space-between"><h3 style="margin:0">School notifications</h3><div class="toolbar"><button id="refreshParentNotifications" type="button">Refresh</button><button id="markParentNotificationsRead" type="button" style="background:#64748b">Mark all read</button></div></div>
+      <p id="parentNotificationsMessage" class="hint"></p>
+      <div id="parentNotificationsRows"><p class="empty">No notifications loaded.</p></div>
+    </section>
     <div id="parentPortalChildren"></div>
   </div>
   <footer class="page-footer">© 2026 YaredTilaye. All rights reserved.</footer>
@@ -314,7 +319,32 @@ th,td{overflow-wrap:anywhere}
     <button id="accountManagementTab" data-tab="accounts" type="button" class="hidden">Account & Passwords</button>
     <button id="scheduleTab" data-tab="schedules" type="button" class="hidden">Schedules & Locks</button>
     <button id="activityLogTab" data-tab="activityLog" type="button" class="hidden">Admin Activity Log</button>
+    <button id="parentNotificationsTab" data-tab="parentNotificationsAdmin" type="button" class="hidden">Parent Notifications</button>
   </nav>
+
+  <section id="parentNotificationsAdmin" class="panel">
+    <h2>Parent Notifications</h2>
+    <p class="hint">Publish examination marks and send announcements to active parent accounts. Absence and student deactivation alerts are automatic.</p>
+    <section style="background:#f8fbff;border:1px solid #dbeafe">
+      <h3>Publish examination marks</h3>
+      <form id="publishParentMarksForm" class="data-form">
+        <div><label for="publishMarksClass">Class</label><select id="publishMarksClass" required><option value="">Select class</option></select></div>
+        <div><label for="publishMarksYear">Academic year</label><input id="publishMarksYear" value="2019 E.C." required></div>
+        <div><label for="publishMarksSemester">Semester</label><select id="publishMarksSemester"><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div>
+        <div><button id="publishParentMarksButton" type="submit">Publish marks to parents</button></div>
+      </form>
+      <p id="publishParentMarksMessage" class="hint" aria-live="polite"></p>
+    </section>
+    <section style="background:#f8fbff;border:1px solid #dbeafe">
+      <h3>Send school announcement</h3>
+      <form id="parentAnnouncementForm" class="data-form">
+        <div><label for="parentAnnouncementTitle">Announcement title</label><input id="parentAnnouncementTitle" maxlength="120" required></div>
+        <div style="grid-column:1/-1"><label for="parentAnnouncementMessage">Message</label><textarea id="parentAnnouncementMessage" maxlength="2000" rows="4" required></textarea></div>
+        <div><button id="sendParentAnnouncementButton" type="submit">Send to all parents</button></div>
+      </form>
+      <p id="parentAnnouncementStatus" class="hint" aria-live="polite"></p>
+    </section>
+  </section>
 
   <section id="activityLog" class="panel">
     <h2>Admin Activity Log</h2>
@@ -569,6 +599,7 @@ async function showDashboard(profile) {
   $('accountManagementTab').classList.toggle('hidden', !isAdmin);
   $('scheduleTab').classList.toggle('hidden', !isAdmin);
   $('activityLogTab').classList.toggle('hidden', !isAdmin);
+  $('parentNotificationsTab').classList.toggle('hidden', !isAdmin);
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
@@ -624,6 +655,7 @@ async function loadClasses() {
   }
   classes = data || [];
   if ($('scheduleClass')) $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">Grade '+item.grade+' · '+esc(item.section)+'</option>').join('');
+  if ($('publishMarksClass')) $('publishMarksClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">Grade '+item.grade+' · '+esc(item.section)+'</option>').join('');
   if (select) {
     select.innerHTML = '<option value="">Select class</option>';
     classes.forEach((item) => {
@@ -1639,6 +1671,34 @@ function renderStudentReportCard() {
   ).join('') : '<tr><td colspan="7" class="empty">No marks have been published yet.</td></tr>';
 }
 
+
+let parentPortalCredentials = null;
+async function loadParentNotifications() {
+  if (!parentPortalCredentials) return;
+  $('parentNotificationsMessage').textContent = 'Loading notifications...';
+  const {data,error}=await supabaseClient.rpc('parent_portal_get_notifications',{
+    p_phone_number:parentPortalCredentials.phone,p_password:parentPortalCredentials.password
+  });
+  if(error||!data?.ok){$('parentNotificationsMessage').textContent='Could not load notifications: '+(error?.message||data?.message||'Please sign in again.');return;}
+  const items=Array.isArray(data.notifications)?data.notifications:[];
+  $('parentNotificationsRows').innerHTML=items.length?items.map(n=>
+    '<article style="padding:12px;margin:8px 0;background:'+(n.read_at?'#fff':'#eef5ff')+';border:1px solid #dbeafe;border-radius:9px">'+
+    '<div class="toolbar" style="justify-content:space-between"><strong>'+esc(n.title)+'</strong><small class="hint">'+esc(new Date(n.created_at).toLocaleString())+'</small></div>'+
+    (n.student_name?'<small class="hint">Student: '+esc(n.student_name)+'</small>':'')+
+    '<p style="margin:7px 0 0">'+esc(n.message)+'</p></article>'
+  ).join(''):'<p class="empty">There are no school notifications yet.</p>';
+  $('parentNotificationsMessage').textContent=items.filter(n=>!n.read_at).length+' unread · '+items.length+' total';
+}
+$('refreshParentNotifications')?.addEventListener('click',loadParentNotifications);
+$('markParentNotificationsRead')?.addEventListener('click',async()=>{
+  if(!parentPortalCredentials)return;
+  const {data,error}=await supabaseClient.rpc('parent_portal_mark_notifications_read',{
+    p_phone_number:parentPortalCredentials.phone,p_password:parentPortalCredentials.password
+  });
+  if(error||!data?.ok){$('parentNotificationsMessage').textContent='Could not update notifications: '+(error?.message||data?.message||'Please try again.');return;}
+  await loadParentNotifications();
+});
+
 function renderStudentPortalMarks(marksData) {
   const rows = Array.isArray(marksData) ? marksData : [];
   $('portalMarksRows').innerHTML = rows.length ? rows.map((m) =>
@@ -1678,6 +1738,36 @@ async function loadStudentPortalAttendance() {
     $('portalAttendanceMessage').textContent = 'Please log out and sign in again if this continues.';
   }
 }
+
+
+$('publishParentMarksForm')?.addEventListener('submit',async(event)=>{
+  event.preventDefault();if(currentRole!=='admin')return;
+  const button=$('publishParentMarksButton');button.disabled=true;button.textContent='Publishing...';
+  $('publishParentMarksMessage').textContent='';
+  try{
+    const {data,error}=await supabaseClient.rpc('admin_publish_parent_marks',{
+      p_class_id:$('publishMarksClass').value,p_academic_year:$('publishMarksYear').value.trim(),
+      p_semester:Number($('publishMarksSemester').value)
+    });
+    if(error)throw error;if(!data?.ok)throw new Error(data?.message||'Marks could not be published.');
+    $('publishParentMarksMessage').textContent=data.message+' Notifications sent: '+(data.notifications_sent??0)+'.';
+  }catch(error){$('publishParentMarksMessage').textContent='Publishing failed: '+error.message;}
+  finally{button.disabled=false;button.textContent='Publish marks to parents';}
+});
+$('parentAnnouncementForm')?.addEventListener('submit',async(event)=>{
+  event.preventDefault();if(currentRole!=='admin')return;
+  const button=$('sendParentAnnouncementButton');button.disabled=true;button.textContent='Sending...';
+  $('parentAnnouncementStatus').textContent='';
+  try{
+    const {data,error}=await supabaseClient.rpc('admin_send_parent_announcement',{
+      p_title:$('parentAnnouncementTitle').value.trim(),p_message:$('parentAnnouncementMessage').value.trim()
+    });
+    if(error)throw error;if(!data?.ok)throw new Error(data?.message||'Announcement could not be sent.');
+    $('parentAnnouncementStatus').textContent=data.message+' Notifications sent: '+(data.notifications_sent??0)+'.';
+    $('parentAnnouncementForm').reset();
+  }catch(error){$('parentAnnouncementStatus').textContent='Sending failed: '+error.message;}
+  finally{button.disabled=false;button.textContent='Send to all parents';}
+});
 
 $('parentAccountForm').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1762,6 +1852,8 @@ $('parentLoginForm').addEventListener('submit', async (event) => {
     $('loginOverlay').classList.add('hidden');
     $('parentPortal').classList.remove('hidden');
     $('parentPortalWelcome').textContent = 'Welcome, ' + (data.parent?.name || 'Parent');
+    parentPortalCredentials = { phone: $('parentLoginPhone').value.trim(), password: $('parentLoginPassword').value };
+    await loadParentNotifications();
     const children = Array.isArray(data.children) ? data.children : [];
     $('parentPortalChildren').innerHTML = children.length ? children.map(child => {
       const marksRows = Array.isArray(child.marks) ? child.marks : [];
@@ -1799,6 +1891,9 @@ $('parentLoginForm').addEventListener('submit', async (event) => {
 $('parentPortalLogout').addEventListener('click', () => {
   $('parentPortal').classList.add('hidden');
   $('parentPortalChildren').innerHTML = '';
+  $('parentNotificationsRows').innerHTML = '<p class="empty">Please log in to view notifications.</p>';
+  $('parentNotificationsMessage').textContent = '';
+  parentPortalCredentials = null;
   $('parentPortalWelcome').textContent = 'Welcome';
   $('loginOverlay').classList.remove('hidden');
   $('loginRole').value = 'parent';
