@@ -1394,7 +1394,7 @@ $('marksForm').addEventListener('submit', async (event) => {
   if (!student) return alert('Register a student first.');
   const schedule=markScheduleForClass(student.classId);
   if(currentRole!=='admin' && schedule && (schedule.manually_locked || schedule.final_submitted_at || (schedule.opens_at && Date.now()<new Date(schedule.opens_at).getTime()) || (schedule.closes_at && Date.now()>=new Date(schedule.closes_at).getTime()))) return alert('Mark entry is locked for this class. Contact the administrator.');
-  const entered = ['module1,'module2','module3'].map((id) => $(id).value.trim() === '' ? null : Number($(id).value));
+  const entered = ['module1','module2','module3'].map((id) => $(id).value.trim() === '' ? null : Number($(id).value));
   if (entered.every((value) => value === null)) return alert('Enter at least one module mark.');
   if (entered.some((value) => value !== null && (!Number.isFinite(value) || value < 0 || value > 100))) return alert('Each entered mark must be between 0 and 100.');
   const button = $('marksForm').querySelector('button[type="submit"]');
