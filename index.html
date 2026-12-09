@@ -311,7 +311,21 @@ th,td{overflow-wrap:anywhere}
     <button data-tab="attendance" type="button">Attendance</button>
     <button data-tab="marks" type="button">Marks</button>
     <button id="assignmentTab" data-tab="assignments" type="button" class="hidden">Teacher assignments</button>
+    <button id="accountManagementTab" data-tab="accounts" type="button" class="hidden">Account & Passwords</button>
   </nav>
+
+  <section id="accounts" class="panel">
+    <h2>Account & Password Management</h2>
+    <p class="hint">Admin only. Search teachers, students and parents, then set a new temporary password. Existing passwords are never displayed.</p>
+    <label for="accountSearch">Search by name, email, Student ID or phone</label>
+    <input id="accountSearch" placeholder="Type a name, email, ID or phone number">
+    <p id="accountManagementMessage" class="hint" aria-live="polite">Loading account list...</p>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Account type</th><th>Name</th><th>Email / Student ID / Phone</th><th>Class</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="accountManagementRows"><tr><td colspan="6" class="empty">Loading accounts...</td></tr></tbody>
+    </table></div>
+    <div class="notice">Security: the administrator can reset passwords but cannot view existing passwords. Give temporary passwords privately. Students should change their temporary password after signing in.</div>
+  </section>
 
   <section id="dashboard" class="panel show">
     <h2 id="dashboardTitle">Performance Dashboard</h2>
@@ -469,6 +483,7 @@ let currentRole = null;
 let currentProfile = null;
 let teacherAssignments = [];
 let teacherProfiles = [];
+let accountDirectory = { staff: [], students: [], parents: [] };
 
 const STUDENT_EMOJIS = ['😀','😎','🤓','🦊','🐼','🐯','🐸','🐨','🦁','🐵','🐱','🐶','🐻','🐰','🐧','🦉','🐢','🦋','🌟','🚀','⚽','🎨','🎓','📚'];
 function studentEmoji(code) {
@@ -502,13 +517,17 @@ async function showDashboard(profile) {
   const isAdmin = currentRole === 'admin';
   $('adminStudentTools').classList.toggle('hidden', !isAdmin);
   $('assignmentTab').classList.toggle('hidden', !isAdmin);
+  $('accountManagementTab').classList.toggle('hidden', !isAdmin);
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
   await loadTeacherAssignments();
   await loadStudents();
-  if (isAdmin) await loadParentAccounts();
+  if (isAdmin) {
+    await loadParentAccounts();
+    await loadAccountManagement();
+  }
   await loadAttendance();
   await loadMarks();
   render();
@@ -881,6 +900,63 @@ document.querySelectorAll('[data-tab]').forEach((button) => {
     document.querySelectorAll('[data-tab]').forEach((item) => item.classList.toggle('active', item === button));
     document.querySelectorAll('.panel').forEach((panel) => panel.classList.toggle('show', panel.id === button.dataset.tab));
   });
+});
+
+async function loadAccountManagement() {
+  if (currentRole !== 'admin') return;
+  $('accountManagementMessage').textContent = 'Loading accounts...';
+  const { data, error } = await supabaseClient.functions.invoke('admin-account-management', { body: { action: 'list' } });
+  if (error) {
+    $('accountManagementMessage').textContent = 'Could not load accounts: ' + error.message;
+    $('accountManagementRows').innerHTML = '<tr><td colspan="6" class="empty">Account list unavailable.</td></tr>';
+    return;
+  }
+  accountDirectory = data || { staff: [], students: [], parents: [] };
+  renderAccountManagement();
+}
+function renderAccountManagement() {
+  const query = ($('accountSearch')?.value || '').trim().toLowerCase();
+  const rows = [
+    ...(accountDirectory.staff || []).map(a => ({...a, type:'Teacher', kind:'teacher', identifier:a.email || 'No email on file', className:'—', active:true})),
+    ...(accountDirectory.students || []).map(a => ({...a, type:'Student', kind:'student', identifier:a.identifier, className:a.className, active:a.active})),
+    ...(accountDirectory.parents || []).map(a => ({...a, type:'Parent', kind:'parent', identifier:a.identifier, className:'—', active:a.active}))
+  ].filter(a => [a.name,a.identifier,a.type,a.className].some(v => String(v || '').toLowerCase().includes(query)));
+  $('accountManagementRows').innerHTML = rows.length ? rows.map(a =>
+    '<tr><td>' + a.type + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.identifier) +
+    '</td><td>' + esc(a.className || '—') + '</td><td>' + (a.active ? '<span class="role-pill">Active</span>' : '<span class="role-pill" style="background:#fee2e2;color:#991b1b">Inactive</span>') +
+    '</td><td><button type="button" data-reset-account="' + esc(a.id) + '" data-account-type="' + a.kind + '">Reset password</button></td></tr>'
+  ).join('') : '<tr><td colspan="6" class="empty">No matching accounts.</td></tr>';
+  $('accountManagementMessage').textContent = rows.length + ' account(s) shown. Passwords are protected and cannot be viewed.';
+}
+$('accountSearch').addEventListener('input', renderAccountManagement);
+$('accountManagementRows').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-reset-account]');
+  if (!button) return;
+  if (currentRole !== 'admin') return alert('Only the administrator can reset account passwords.');
+  const password = prompt('Enter a new temporary password (8–72 characters). It will not be displayed later:');
+  if (password === null) return;
+  if (password.length < 8 || password.length > 72) return alert('Password must be 8–72 characters.');
+  const confirmPassword = prompt('Re-enter the new temporary password to confirm:');
+  if (confirmPassword === null) return;
+  if (password !== confirmPassword) return alert('The passwords do not match.');
+  button.disabled = true;
+  button.textContent = 'Resetting...';
+  $('accountManagementMessage').textContent = 'Updating password securely...';
+  try {
+    const { data, error } = await supabaseClient.functions.invoke('admin-account-management', {
+      body: { action: 'reset', accountType: button.dataset.accountType, accountId: button.dataset.resetAccount, password }
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.error || 'Password reset failed.');
+    $('accountManagementMessage').textContent = data.message || 'Password reset successfully.';
+    alert('Password reset successfully. Give the temporary password to the account owner privately.');
+  } catch (error) {
+    $('accountManagementMessage').textContent = 'Password reset failed: ' + error.message;
+    alert('Password reset failed: ' + error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Reset password';
+  }
 });
 
 /* Register a student directly in Supabase. */
