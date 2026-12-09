@@ -451,10 +451,12 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       <p id="examQuestionContext" class="hint">Save an exam draft, then select Manage questions below.</p>
       <form id="examQuestionForm" class="data-form">
         <div style="grid-column:1/-1"><label for="examQuestionText">Question</label><textarea id="examQuestionText" maxlength="2000" rows="3" required></textarea></div>
-        <div><label for="examQuestionType">Question type</label><select id="examQuestionType"><option value="multiple_choice">Multiple choice</option><option value="true_false">True / False</option></select></div>
+        <div><label for="examQuestionType">Question type</label><select id="examQuestionType"><option value="multiple_choice">Part 1 – Multiple choice</option><option value="true_false">Part 2 – True / False</option><option value="matching">Part 3 – Matching</option><option value="workout">Part 4 – Workout / Written</option></select></div>
         <div><label for="examQuestionPoints">Points</label><input id="examQuestionPoints" type="number" min="0.01" max="100" step="0.01" value="1" required></div>
         <div id="examOptionsWrap" style="grid-column:1/-1"><label for="examQuestionOptions">Options (one per line, 2–6)</label><textarea id="examQuestionOptions" rows="4" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea></div>
-        <div><label for="examCorrectAnswer">Correct answer</label><input id="examCorrectAnswer" required placeholder="Type the exact correct option"></div>
+        <div id="examCorrectWrap"><label for="examCorrectAnswer">Correct answer</label><input id="examCorrectAnswer" placeholder="Type the exact correct option"></div>
+        <div id="examMatchingWrap" class="hidden" style="grid-column:1/-1"><p class="hint">Enter corresponding items on the same line. Example: Column A line 1 matches Column B line 1. Add 2–10 pairs.</p><div class="data-form"><div><label for="examMatchingLeft">Column A (one item per line)</label><textarea id="examMatchingLeft" rows="5" placeholder="1. HTML&#10;2. CSS&#10;3. JavaScript"></textarea></div><div><label for="examMatchingRight">Column B (matching answers, same order)</label><textarea id="examMatchingRight" rows="5" placeholder="A. Styling&#10;B. Structure&#10;C. Interactivity"></textarea></div></div></div>
+        <div id="examWorkoutWrap" class="hidden" style="grid-column:1/-1"><label for="examWorkoutAnswer">Expected solution / marking guide (teacher only)</label><textarea id="examWorkoutAnswer" rows="4" placeholder="Write the expected solution or marking points. Student answers will be written and reviewed by the teacher."></textarea></div>
         <div style="align-self:end"><button id="saveExamQuestionButton" type="submit" disabled>Add question</button></div>
       </form>
       <p id="examQuestionMessage" class="hint" aria-live="polite"></p>
@@ -1276,7 +1278,7 @@ async function loadExamQuestions(examId) {
   }
   const questions = Array.isArray(data) ? data : [];
   $('examQuestionRows').innerHTML = questions.length ? questions.map((q,i) =>
-    '<tr><td>' + (i+1) + '</td><td>' + esc(q.question_text) + '</td><td>' + (q.question_type === 'true_false' ? 'True / False' : 'Multiple choice') +
+    '<tr data-question-row><td>' + (i+1) + '</td><td>' + esc(q.question_text) + '</td><td>' + ({multiple_choice:'Multiple choice',true_false:'True / False',matching:'Matching',workout:'Workout / Written'}[q.question_type] || esc(q.question_type)) +
     '</td><td>' + esc(q.points) + '</td><td>' + (exam?.status === 'draft' ? '<button type="button" class="danger" data-delete-exam-question="' + esc(q.id) + '">Delete</button>' : '—') + '</td></tr>'
   ).join('') : '<tr><td colspan="5" class="empty">No questions yet. Add the first question above.</td></tr>';
   $('examQuestionForm').scrollIntoView({behavior:'smooth',block:'center'});
@@ -1305,32 +1307,52 @@ $('examForm').addEventListener('submit',async event=>{
   finally { button.disabled=false; button.textContent='Save exam draft'; }
 });
 $('cancelExamEdit').addEventListener('click',resetExamForm);
-$('examQuestionType').addEventListener('change',()=>{
-  const tf=$('examQuestionType').value==='true_false';
-  $('examOptionsWrap').classList.toggle('hidden',tf);
-  if(tf) { $('examQuestionOptions').value='True\nFalse'; $('examCorrectAnswer').placeholder='Enter True or False'; }
-  else { $('examQuestionOptions').value=''; $('examCorrectAnswer').placeholder='Type the exact correct option'; }
-});
+function updateExamQuestionTypeFields() {
+  const type=$('examQuestionType').value;
+  $('examOptionsWrap').classList.toggle('hidden',!['multiple_choice','true_false'].includes(type));
+  $('examCorrectWrap').classList.toggle('hidden',!['multiple_choice','true_false'].includes(type));
+  $('examMatchingWrap').classList.toggle('hidden',type!=='matching');
+  $('examWorkoutWrap').classList.toggle('hidden',type!=='workout');
+  $('examQuestionOptions').required=type==='multiple_choice';
+  $('examCorrectAnswer').required=['multiple_choice','true_false'].includes(type);
+  if(type==='true_false') { $('examQuestionOptions').value='True\nFalse'; $('examCorrectAnswer').placeholder='Enter True or False'; }
+  else if(type==='multiple_choice') { $('examQuestionOptions').placeholder='Option A\nOption B\nOption C\nOption D'; $('examCorrectAnswer').placeholder='Type the exact correct option'; }
+}
+$('examQuestionType').addEventListener('change',updateExamQuestionTypeFields);
+updateExamQuestionTypeFields();
 $('examQuestionForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(!activeQuestionExamId || !['admin','teacher'].includes(currentRole)) return;
   const type=$('examQuestionType').value;
-  const options=type==='true_false'?['True','False']:$('examQuestionOptions').value.split('\n').map(x=>x.trim()).filter(Boolean);
-  const correct=$('examCorrectAnswer').value.trim();
-  if(type==='multiple_choice' && (options.length<2 || options.length>6)) {
-    $('examQuestionMessage').textContent='Enter between 2 and 6 options, one per line.'; return;
+  let options=[],correct='';
+  if(type==='multiple_choice') {
+    options=$('examQuestionOptions').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    correct=$('examCorrectAnswer').value.trim();
+    if(options.length<2||options.length>6) { $('examQuestionMessage').textContent='Enter between 2 and 6 options, one per line.'; return; }
+    if(!options.includes(correct)) { $('examQuestionMessage').textContent='Correct answer must exactly match one of the options.'; return; }
+  } else if(type==='true_false') {
+    options=['True','False']; correct=$('examCorrectAnswer').value.trim();
+    if(!options.includes(correct)) { $('examQuestionMessage').textContent='Choose True or False as the correct answer.'; return; }
+  } else if(type==='matching') {
+    const left=$('examMatchingLeft').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    const right=$('examMatchingRight').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    if(left.length<2||left.length>10||left.length!==right.length) { $('examQuestionMessage').textContent='Enter 2–10 matching items in each column, with the same number of lines.'; return; }
+    if(new Set(left).size!==left.length||new Set(right).size!==right.length) { $('examQuestionMessage').textContent='Each matching item must be unique.'; return; }
+    options=left.map((item,i)=>({left:item,right:right[i]}));
+    correct=JSON.stringify(right);
+  } else if(type==='workout') {
+    options=[]; correct=$('examWorkoutAnswer').value.trim();
   }
-  if(!options.includes(correct)) { $('examQuestionMessage').textContent='Correct answer must exactly match one of the options.'; return; }
   const button=$('saveExamQuestionButton'); button.disabled=true; button.textContent='Saving...';
   try {
     const {error}=await supabaseClient.rpc('staff_save_exam_question',{
       p_id:null,p_exam_id:activeQuestionExamId,p_question_text:$('examQuestionText').value.trim(),
       p_question_type:type,p_options:options,p_correct_answer:correct,
-      p_points:Number($('examQuestionPoints').value),p_position:($('examQuestionRows').querySelectorAll('tr').length||0)+1
+      p_points:Number($('examQuestionPoints').value),p_position:($('examQuestionRows').querySelectorAll('tr[data-question-row]').length||0)+1
     });
     if(error) throw error;
     $('examQuestionForm').reset(); $('examQuestionPoints').value='1';
-    $('examQuestionType').dispatchEvent(new Event('change'));
+    updateExamQuestionTypeFields();
     $('examQuestionMessage').textContent='Question saved.';
     await loadExamQuestions(activeQuestionExamId); await loadStaffExams();
   } catch(error) { $('examQuestionMessage').textContent='Could not save question: '+error.message; }
