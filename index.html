@@ -363,6 +363,13 @@ th,td{overflow-wrap:anywhere}
       <div><label for="module3">Module 3 mark /100</label><input id="module3" type="number" min="0" max="100" step="0.01"></div>
       <div style="align-self:end"><button type="submit">Calculate and save</button></div>
     </form>
+    <section style="margin:16px 0;background:#f8fbff;border:1px solid #dbeafe">
+      <h3 style="margin-top:0;color:#12356b">Bulk mark entry</h3>
+      <p class="hint">Choose your assigned class, enter marks for multiple students, then save all entered marks together. Existing marks are kept when a cell is left blank.</p>
+      <label for="bulkMarksClass">Class</label><select id="bulkMarksClass"><option value="">Select a class</option></select>
+      <div style="overflow-x:auto"><table><thead><tr><th>Student ID</th><th>Student name</th><th>Module 1 /100</th><th>Module 2 /100</th><th>Module 3 /100</th></tr></thead><tbody id="bulkMarksRows"><tr><td colspan="5" class="empty">Select a class to load students.</td></tr></tbody></table></div>
+      <div class="toolbar" style="margin-top:12px"><button id="saveBulkMarks" type="button">Save all entered marks</button><span id="bulkMarksMessage" class="hint" aria-live="polite"></span></div>
+    </section>
     <p id="marksResult" aria-live="polite"></p><p class="hint">Modules 4–7 and second-semester weighting are not configured in this version.</p>
     <div style="overflow-x:auto"><table><thead><tr><th>Student</th><th>M1</th><th>M2</th><th>M3</th><th>Weighted total /100</th><th>Action</th></tr></thead><tbody id="marksRows"></tbody></table></div>
   </section>
@@ -597,6 +604,31 @@ async function loadMarks() {
   });
 }
 
+function renderBulkMarks() {
+  const classId = $('bulkMarksClass').value;
+  if (!classId) {
+    $('bulkMarksRows').innerHTML = '<tr><td colspan="5" class="empty">Select a class to load students.</td></tr>';
+    return;
+  }
+  const classStudents = students.filter(student => student.classId === classId)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (!classStudents.length) {
+    $('bulkMarksRows').innerHTML = '<tr><td colspan="5" class="empty">No students are available in this class.</td></tr>';
+    return;
+  }
+  $('bulkMarksRows').innerHTML = classStudents.map(student => {
+    const record = marks.find(item => item.studentDbId === student.dbId);
+    const values = [record?.m1, record?.m2, record?.m3];
+    return '<tr data-bulk-student="' + esc(student.dbId) + '"><td>' + esc(student.id) +
+      '</td><td>' + esc(student.name) + '</td>' + values.map((value, index) =>
+        '<td><input aria-label="' + esc(student.name) + ' Module ' + (index + 1) +
+        '" data-bulk-module="' + (index + 1) + '" type="number" min="0" max="100" step="0.01" placeholder="' +
+        (value == null ? 'Enter mark' : Number(value).toFixed(2)) + '" value="' +
+        (value == null ? '' : Number(value)) + '" style="min-width:105px;margin:0"></td>'
+      ).join('') + '</tr>';
+  }).join('');
+}
+
 function render() {
   $('totalStudents').textContent = students.length;
   $('totalAttendance').textContent = attendance.length;
@@ -621,6 +653,12 @@ function render() {
   ).join('');
   $('attendanceStudent').innerHTML = options || '<option value="">No students available</option>';
   $('marksStudent').innerHTML = options || '<option value="">No students available</option>';
+  const selectedBulkClass = $('bulkMarksClass').value;
+  $('bulkMarksClass').innerHTML = '<option value="">Select a class</option>' +
+    classes.map(cls => '<option value="' + esc(cls.id) + '">Grade ' + esc(cls.grade) + ' · ' +
+      esc(cls.section) + ' (' + esc(cls.academic_year) + ')</option>').join('');
+  $('bulkMarksClass').value = selectedBulkClass;
+  renderBulkMarks();
   $('attendanceRows').innerHTML = attendance.length
     ? attendance.map((record, index) =>
         '<tr><td>' + esc(record.date) + '</td><td>' + esc(record.name) +
@@ -903,6 +941,74 @@ $('marksForm').addEventListener('submit', async (event) => {
     $('marksResult').textContent = 'Could not save marks: ' + error.message;
   } finally {
     button.disabled = false; button.textContent = 'Calculate and save';
+  }
+});
+
+$('bulkMarksClass').addEventListener('change', () => {
+  $('bulkMarksMessage').textContent = '';
+  renderBulkMarks();
+});
+
+$('saveBulkMarks').addEventListener('click', async () => {
+  if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in as school staff.');
+  const classId = $('bulkMarksClass').value;
+  if (!classId) {
+    $('bulkMarksMessage').textContent = 'Please select a class first.';
+    return;
+  }
+  const rows = Array.from($('bulkMarksRows').querySelectorAll('tr[data-bulk-student]'));
+  if (!rows.length) {
+    $('bulkMarksMessage').textContent = 'There are no students to save.';
+    return;
+  }
+  const updates = [];
+  for (const row of rows) {
+    const studentDbId = row.dataset.bulkStudent;
+    const student = students.find(item => item.dbId === studentDbId);
+    if (!student || student.classId !== classId) continue;
+    const existing = marks.find(item => item.studentDbId === studentDbId);
+    const inputs = [1, 2, 3].map(module => row.querySelector('[data-bulk-module="' + module + '"]'));
+    const entered = inputs.map(input => input.value.trim() === '' ? null : Number(input.value));
+    if (entered.every(value => value === null)) continue;
+    if (entered.some(value => value !== null && (!Number.isFinite(value) || value < 0 || value > 100))) {
+      $('bulkMarksMessage').textContent = 'Every entered mark must be between 0 and 100. Check ' + student.name + '.';
+      return;
+    }
+    const combined = entered.map((value, index) => value === null
+      ? (existing ? existing['m' + (index + 1)] : null) : value);
+    updates.push({
+      student_id: studentDbId,
+      academic_year: '2019 E.C.',
+      semester: 1,
+      module1: combined[0],
+      module2: combined[1],
+      module3: combined[2],
+      entered_by: currentProfile.id,
+      updated_at: new Date().toISOString()
+    });
+  }
+  if (!updates.length) {
+    $('bulkMarksMessage').textContent = 'Enter at least one mark before saving.';
+    return;
+  }
+  const button = $('saveBulkMarks');
+  button.disabled = true;
+  button.textContent = 'Saving...';
+  $('bulkMarksMessage').textContent = 'Saving ' + updates.length + ' student record(s)...';
+  try {
+    const { error } = await supabaseClient.from('student_marks').upsert(updates, {
+      onConflict: 'student_id,academic_year,semester'
+    });
+    if (error) throw error;
+    await loadMarks();
+    render();
+    $('bulkMarksMessage').textContent = 'Successfully saved marks for ' + updates.length + ' student(s) to Supabase.';
+  } catch (error) {
+    console.error('Bulk mark save failed:', error);
+    $('bulkMarksMessage').textContent = 'Could not save bulk marks: ' + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Save all entered marks';
   }
 });
 
