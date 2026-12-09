@@ -516,7 +516,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
         <div style="align-self:end"><button id="saveMarkSchedule" type="submit">Save schedule</button></div>
       </form>
       <p id="markScheduleMessage" class="hint" aria-live="polite"></p>
-      <div style="overflow-x:auto"><table><thead><tr><th>Class</th><th>Opens</th><th>Closes</th><th>Status</th><th>Final submission</th></tr></thead><tbody id="markScheduleRows"></tbody></table></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Class</th><th>Opens</th><th>Closes</th><th>Status</th><th>Final submission</th><th>Admin action</th></tr></thead><tbody id="markScheduleRows"></tbody></table></div>
     </section>
     <section style="background:#f8fbff;border:1px solid #dbeafe">
       <h3 style="margin-top:0;color:#12356b">Schedule student deactivation</h3>
@@ -919,8 +919,8 @@ function renderMarkSchedules() {
     const cls=classes.find(x=>x.id===item.class_id);
     return '<tr><td>Grade '+(cls?.grade??'—')+' · '+esc(cls?.section??'—')+'</td><td>'+ (item.opens_at?esc(new Date(item.opens_at).toLocaleString()):'Not set')+
       '</td><td>'+(item.closes_at?esc(new Date(item.closes_at).toLocaleString()):'Not set')+'</td><td>'+esc(scheduleStatus(item))+
-      '</td><td>'+(item.final_submitted_at?esc(new Date(item.final_submitted_at).toLocaleString()):'—')+'</td></tr>';
-  }).join(''):'<tr><td colspan="5" class="empty">No mark-entry schedules configured. Mark entry remains open.</td></tr>';
+      '</td><td>'+(item.final_submitted_at?esc(new Date(item.final_submitted_at).toLocaleString()):'—')+'</td><td><button type="button" data-schedule-lock="${esc(item.id)}" data-lock="true" style="background:#b91c1c">Lock</button> <button type="button" data-schedule-lock="${esc(item.id)}" data-lock="false" style="background:#15803d">Unlock</button></td></tr>';
+  }).join(''):'<tr><td colspan="6" class="empty">No mark-entry schedules configured. Mark entry remains open.</td></tr>';
 }
 function renderStudentDeactivationRows() {
   if(!$('studentDeactivationRows')) return;
@@ -939,6 +939,25 @@ function updateMarkEntryControls() {
   $('submitFinalMarks').disabled=!selectedClass || !!bulkLocked;
   $('bulkMarksMessage').textContent=bulkLocked?'Mark entry is locked for this class. Contact the administrator.':(oneLocked?'Mark entry is locked for the selected student’s class.':'');
 }
+$('markScheduleRows').addEventListener('click',async event=>{
+  const button=event.target.closest('button[data-schedule-lock]');
+  if(!button || currentRole!=='admin')return;
+  const scheduleId=button.dataset.scheduleLock;
+  const locked=button.dataset.lock==='true';
+  const action=locked?'lock':'unlock';
+  if(!confirm((locked?'Lock':'Unlock')+' mark entry for this class?'))return;
+  button.disabled=true;
+  try{
+    const {data,error}=await supabaseClient.rpc('admin_set_mark_schedule_lock',{p_schedule_id:scheduleId,p_locked:locked});
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.message||'Action failed.');
+    $('markScheduleMessage').textContent=data.message;
+    await loadMarkSchedules();
+  }catch(error){
+    $('markScheduleMessage').textContent='Could not '+action+' class: '+error.message;
+    button.disabled=false;
+  }
+});
 $('markScheduleForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(currentRole!=='admin')return;
