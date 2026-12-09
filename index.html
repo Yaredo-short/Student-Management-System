@@ -328,7 +328,7 @@ th,td{overflow-wrap:anywhere}
         <div><label for="studentName">Student full name</label><input id="studentName" required></div>
         <div><label for="classId">Class</label><select id="classId" required><option value="">Loading classes...</option></select></div>
         <div><label for="studentId">Student ID / Code</label><input id="studentId" required></div>
-        <div><label for="studentInitialPin">Initial student password</label><input id="studentInitialPin" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+        <div><label id="studentPasswordLabel" for="studentInitialPin">Initial student password</label><input id="studentInitialPin" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
         <div style="align-self:end"><button id="addStudentButton" type="submit">Add student</button></div>
       </form>
       <div class="toolbar"><button id="cancelStudentEdit" type="button" class="hidden" style="background:#64748b">Cancel edit</button></div>
@@ -774,12 +774,23 @@ $('studentForm').addEventListener('submit', async (event) => {
   $('studentFormMessage').textContent = '';
   try {
     if (editingStudentDbId) {
-      const { error } = await supabaseClient.from('students').update({
+      if (!studentCode) throw new Error('Enter a Student ID.');
+      if (initialPassword && (initialPassword.length < 8 || initialPassword.length > 72)) throw new Error('New password must be 8–72 characters.');
+      const { data: accountResult, error: accountError } = await supabaseClient.rpc('admin_update_student_account', {
+        p_student_id: editingStudentDbId,
+        p_student_code: studentCode,
+        p_password: initialPassword || null
+      });
+      if (accountError) throw accountError;
+      if (!accountResult?.ok) throw new Error(accountResult?.message || 'Student account update failed.');
+      const { error: detailsError } = await supabaseClient.from('students').update({
         full_name: fullName,
         class_id: classId
       }).eq('id', editingStudentDbId);
-      if (error) throw error;
-      $('studentFormMessage').textContent = 'Student information updated successfully.';
+      if (detailsError) throw detailsError;
+      $('studentFormMessage').textContent = initialPassword
+        ? 'Student details, ID and password updated. The student must use the new password and change it after login.'
+        : 'Student details and ID updated successfully. Password unchanged.';
       resetStudentEditor();
     } else {
       const { error } = await supabaseClient.from('students').insert({
@@ -876,6 +887,7 @@ function resetStudentEditor() {
   editingStudentDbId = null;
   $('studentForm').reset();
   $('studentId').disabled = false;
+  $('studentPasswordLabel').textContent = 'Initial student password';
   $('studentInitialPin').required = true;
   $('studentInitialPin').parentElement.classList.remove('hidden');
   $('addStudentButton').textContent = 'Add student';
@@ -892,14 +904,15 @@ $('studentRows').addEventListener('click', async (event) => {
     editingStudentDbId = student.dbId;
     $('studentName').value = student.name;
     $('studentId').value = student.id;
-    $('studentId').disabled = true;
+    $('studentId').disabled = false;
     $('classId').value = student.classId || '';
+    $('studentPasswordLabel').textContent = 'New password (optional)';
     $('studentInitialPin').required = false;
     $('studentInitialPin').value = '';
-    $('studentInitialPin').parentElement.classList.add('hidden');
+    $('studentInitialPin').parentElement.classList.remove('hidden');
     $('addStudentButton').textContent = 'Save changes';
     $('cancelStudentEdit').classList.remove('hidden');
-    $('studentFormMessage').textContent = 'Editing ' + student.name + '. Student ID and password are unchanged.';
+    $('studentFormMessage').textContent = 'Editing ' + student.name + '. You can change the Student ID and optionally set a new password. Leave password blank to keep it unchanged.';
     $('studentName').focus();
     return;
   }
