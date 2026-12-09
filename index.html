@@ -275,6 +275,14 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       <div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:#12356b">School announcements</h3><button id="refreshStudentSchoolAnnouncements" type="button">Refresh</button></div>
       <div id="studentSchoolAnnouncementsRows"><p class="empty">Loading school announcements...</p></div>
     </section>
+    <section id="studentExamDashboard" style="margin:14px 0;background:#f8fbff;border:1px solid #dbeafe;border-radius:10px;padding:14px">
+      <div class="toolbar" style="justify-content:space-between;align-items:center">
+        <div><h3 style="margin:0;color:#12356b">My Online Exams</h3><p class="hint" style="margin:5px 0">Published exams for your class.</p></div>
+        <button id="refreshStudentExams" type="button">Refresh exams</button>
+      </div>
+      <p id="studentExamMessage" class="hint" aria-live="polite">Loading your exams...</p>
+      <div id="studentExamRows"></div>
+    </section>
     <div id="studentPortalResults">
       <h3>My examination results</h3>
       <div style="overflow-x:auto"><table>
@@ -1971,6 +1979,35 @@ let studentPortalCurrentStudent = null;
 let studentPortalCurrentMarks = [];
 let studentPortalCurrentAttendance = {};
 
+async function loadStudentExamDashboard() {
+  const message=$('studentExamMessage'), target=$('studentExamRows');
+  if(!studentPortalStudentCode || !studentPortalCurrentPassword){message.textContent='Please log in again to view your exams.';return;}
+  message.textContent='Loading your exams...'; target.innerHTML='';
+  try{
+    const {data,error}=await supabaseClient.rpc('student_portal_list_exams',{
+      p_student_code:studentPortalStudentCode,
+      p_password:studentPortalCurrentPassword
+    });
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.message||'Could not load exams.');
+    const exams=Array.isArray(data.exams)?data.exams:[];
+    if(!exams.length){message.textContent='No published exams are currently assigned to your class.';return;}
+    message.textContent=exams.length+' exam(s) found.';
+    target.innerHTML=exams.map(exam=>{
+      const start=new Date(exam.starts_at), end=new Date(exam.ends_at);
+      const availability=exam.availability==='available'?'Available now':exam.availability==='upcoming'?'Upcoming':'Closed';
+      const color=exam.availability==='available'?'#15803d':exam.availability==='upcoming'?'#1d4ed8':'#64748b';
+      const attempt=exam.attempt_status==='submitted'?'Submitted':exam.attempt_status==='auto_submitted'?'Auto-submitted':exam.attempt_status==='in_progress'?'In progress':'Not started';
+      const score=exam.score!==null && exam.score!==undefined?' · Score: '+Number(exam.score).toFixed(2)+' / '+Number(exam.max_score||0).toFixed(2):'';
+      return '<article class="announcement-card" style="background:#fff"><div class="toolbar" style="justify-content:space-between"><h4>'+esc(exam.title)+'</h4><span style="font-weight:800;color:'+color+'">'+availability+'</span></div>'+
+        (exam.description?'<p>'+esc(exam.description)+'</p>':'')+
+        '<p class="hint">Starts: '+esc(start.toLocaleString())+'<br>Ends: '+esc(end.toLocaleString())+
+        '<br>Duration: '+Number(exam.duration_minutes)+' minutes<br>Attempt: '+attempt+esc(score)+'</p></article>';
+    }).join('');
+  }catch(error){message.textContent='Could not load exams: '+error.message;}
+}
+$('refreshStudentExams').addEventListener('click',loadStudentExamDashboard);
+
 function performanceLabel(total) {
   if (total == null || !Number.isFinite(Number(total))) return 'Pending';
   const score = Number(total);
@@ -2384,6 +2421,7 @@ $('studentLoginForm').addEventListener('submit', async (event) => {
     $('portalStudentYear').textContent = data.student.academic_year || '—';
     renderStudentPortalMarks(data.marks);
     await loadPublicSchoolAnnouncements('studentSchoolAnnouncementsRows');
+    await loadStudentExamDashboard();
     await loadStudentPortalAttendance();
     // Password changes are optional. Students can view results immediately.
     $('studentPasswordChangePanel').classList.add('hidden');
@@ -2461,6 +2499,8 @@ $('studentPortalLogout').addEventListener('click', () => {
   studentPortalCurrentStudent = null;
   studentPortalCurrentMarks = [];
   studentPortalCurrentAttendance = {};
+  $('studentExamRows').innerHTML='';
+  $('studentExamMessage').textContent='Please log in to view your exams.';
   studentPortalCurrentPassword = null;
   $('studentPortal').classList.add('hidden');
   $('portalAttendanceRows').innerHTML = '<tr><td colspan="2" class="empty">Please log in to view attendance.</td></tr>';
