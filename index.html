@@ -669,8 +669,28 @@ function renderBulkMarks() {
   }).join('');
 }
 
+async function loadParentAccounts() {
+  const { data, error } = await supabaseClient.rpc('admin_list_parent_access');
+  if (error) {
+    $('parentAccountMessage').textContent = 'Could not load parent accounts: ' + error.message;
+    return;
+  }
+  const rows = Array.isArray(data) ? data : [];
+  $('parentAccountRows').innerHTML = rows.length ? rows.map(row =>
+    '<tr><td>' + esc(row.parent_name) + '</td><td>' + esc(row.phone_number) +
+    '</td><td>' + esc(row.student_name || 'No linked child') + ' (' + esc(row.student_code || '—') +
+    ')</td><td>' + (row.grade ? 'Grade ' + esc(row.grade) + ' · ' + esc(row.section) : '—') +
+    '</td><td>' + (row.is_active ? 'Active' : 'Inactive') + '</td></tr>'
+  ).join('') : '<tr><td colspan="5" class="empty">No parent accounts registered yet.</td></tr>';
+}
+
 function render() {
   $('totalStudents').textContent = students.length;
+  $('parentAccountStudent').innerHTML = '<option value="">Select student...</option>' +
+    students.filter(student => student.isActive).map(student =>
+      '<option value="' + esc(student.dbId) + '">' + esc(student.name) + ' · ' + esc(student.id) +
+      ' · ' + esc(student.grade) + ' ' + esc(student.section) + '</option>'
+    ).join('');
   $('totalAttendance').textContent = attendance.length;
   const query = $('studentSearch').value.trim().toLowerCase();
   const classFilter = $('studentClassFilter').value;
@@ -1172,7 +1192,6 @@ $('marksRows').addEventListener('click', async (event) => {
 // Show only the login form selected by the user.
 $('loginRole').addEventListener('change', () => {
   const studentSelected = $('loginRole').value === 'student';
-  $('staffLoginSection').classList.toggle('hidden', studentSelected);
   const parentSelected = $('loginRole').value === 'parent';
   $('staffLoginSection').classList.toggle('hidden', studentSelected || parentSelected);
   $('studentLoginSection').classList.toggle('hidden', !studentSelected);
@@ -1256,6 +1275,95 @@ async function loadStudentPortalAttendance() {
     $('portalAttendanceMessage').textContent = 'Please log out and sign in again if this continues.';
   }
 }
+
+$('parentAccountForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (currentRole !== 'admin') return alert('Only the administrator can create parent accounts.');
+  const button = $('saveParentAccount');
+  button.disabled = true; button.textContent = 'Saving...';
+  $('parentAccountMessage').textContent = '';
+  try {
+    const { data, error } = await supabaseClient.rpc('admin_save_parent_access', {
+      p_parent_name: $('parentAccountName').value.trim(),
+      p_phone_number: $('parentAccountPhone').value.trim(),
+      p_password: $('parentAccountPassword').value,
+      p_student_id: $('parentAccountStudent').value
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.message || 'Could not save parent account.');
+    $('parentAccountMessage').textContent = data.message || 'Parent account saved.';
+    $('parentAccountPassword').value = '';
+    $('parentAccountStudent').value = '';
+    await loadParentAccounts();
+  } catch (error) {
+    $('parentAccountMessage').textContent = 'Could not save parent account: ' + error.message;
+  } finally {
+    button.disabled = false; button.textContent = 'Save parent account';
+  }
+});
+
+$('parentLoginForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = $('parentLoginButton');
+  button.disabled = true; button.textContent = 'Checking...';
+  $('parentLoginMessage').textContent = '';
+  try {
+    const { data, error } = await supabaseClient.rpc('parent_portal_login', {
+      p_phone_number: $('parentLoginPhone').value.trim(),
+      p_password: $('parentLoginPassword').value
+    });
+    if (error) throw error;
+    if (!data?.ok) {
+      $('parentLoginMessage').textContent = data?.message || 'Login failed. Check your phone number and password.';
+      return;
+    }
+    $('loginOverlay').classList.add('hidden');
+    $('parentPortal').classList.remove('hidden');
+    $('parentPortalWelcome').textContent = 'Welcome, ' + (data.parent?.name || 'Parent');
+    const children = Array.isArray(data.children) ? data.children : [];
+    $('parentPortalChildren').innerHTML = children.length ? children.map(child => {
+      const marksRows = Array.isArray(child.marks) ? child.marks : [];
+      const attendance = child.attendance || {};
+      const attendanceRows = Array.isArray(attendance.records) ? attendance.records : [];
+      return '<section style="margin:16px 0"><h3>' + esc(child.full_name) + '</h3>' +
+        '<p class="hint">Student ID: ' + esc(child.student_code) + ' · Grade ' + esc(child.grade || '—') +
+        ' · Section ' + esc(child.section || '—') + ' · ' + esc(child.academic_year || '') + '</p>' +
+        '<h4>Examination marks</h4><div style="overflow-x:auto"><table><thead><tr><th>Year</th><th>Semester</th><th>Module 1 (55%)</th><th>Module 2 (34%)</th><th>Module 3 (11%)</th><th>Weighted total</th></tr></thead><tbody>' +
+        (marksRows.length ? marksRows.map(mark => '<tr><td>' + esc(mark.academic_year) + '</td><td>' + esc(mark.semester) +
+          '</td><td>' + (mark.module1 == null ? '—' : Number(mark.module1).toFixed(2)) +
+          '</td><td>' + (mark.module2 == null ? '—' : Number(mark.module2).toFixed(2)) +
+          '</td><td>' + (mark.module3 == null ? '—' : Number(mark.module3).toFixed(2)) +
+          '</td><td><b>' + (mark.weighted_total == null ? 'Pending' : Number(mark.weighted_total).toFixed(2) + ' / 100') +
+          '</b></td></tr>').join('') : '<tr><td colspan="6" class="empty">No examination marks published yet.</td></tr>') +
+        '</tbody></table></div><h4>Attendance summary</h4>' +
+        '<p>Present: <b>' + (attendance.present ?? 0) + '</b> · Absent: <b>' + (attendance.absent ?? 0) +
+        '</b> · Late: <b>' + (attendance.late ?? 0) + '</b> · Excused: <b>' + (attendance.excused ?? 0) +
+        '</b> · Attendance rate: <b>' + (attendance.attendance_percentage ?? 0) + '%</b></p>' +
+        '<h4>Attendance history</h4><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Status</th></tr></thead><tbody>' +
+        (attendanceRows.length ? attendanceRows.map(record => '<tr><td>' + esc(record.date) + '</td><td>' + esc(record.status) +
+          '</td></tr>').join('') : '<tr><td colspan="2" class="empty">No attendance records yet.</td></tr>') +
+        '</tbody></table></div></section>';
+    }).join('') : '<p class="empty">No children are linked to this parent account yet. Please contact the school administrator.</p>';
+    $('parentLoginForm').reset();
+  } catch (error) {
+    console.error('Parent login failed:', error.message);
+    $('parentLoginMessage').textContent = 'Login failed: ' + error.message;
+  } finally {
+    button.disabled = false; button.textContent = 'Parent Login';
+    $('parentLoginPassword').value = '';
+  }
+});
+
+$('parentPortalLogout').addEventListener('click', () => {
+  $('parentPortal').classList.add('hidden');
+  $('parentPortalChildren').innerHTML = '';
+  $('parentPortalWelcome').textContent = 'Welcome';
+  $('loginOverlay').classList.remove('hidden');
+  $('loginRole').value = 'parent';
+  $('staffLoginSection').classList.add('hidden');
+  $('studentLoginSection').classList.add('hidden');
+  $('parentLoginSection').classList.remove('hidden');
+});
 
 $('studentLoginForm').addEventListener('submit', async (event) => {
   event.preventDefault();
