@@ -312,6 +312,7 @@ th,td{overflow-wrap:anywhere}
     <button data-tab="marks" type="button">Marks</button>
     <button id="assignmentTab" data-tab="assignments" type="button" class="hidden">Teacher assignments</button>
     <button id="accountManagementTab" data-tab="accounts" type="button" class="hidden">Account & Passwords</button>
+    <button id="scheduleTab" data-tab="schedules" type="button" class="hidden">Schedules & Locks</button>
   </nav>
 
   <section id="accounts" class="panel">
@@ -338,7 +339,34 @@ th,td{overflow-wrap:anywhere}
     <div class="notice">Security: the administrator can reset passwords but cannot view existing passwords. Give temporary passwords privately. Students should change their temporary password after signing in.</div>
   </section>
 
-  <section id="dashboard" class="panel show">
+  <section id="dashboard" class="panel show">  <section id="schedules" class="panel">
+    <h2>Mark-entry schedule & student deactivation</h2>
+    <p class="hint">Admin only. Teachers can enter marks only during the scheduled window. Final submission locks the class; admin can reopen it by changing the schedule.</p>
+    <section style="background:#f8fbff;border:1px solid #dbeafe">
+      <h3 style="margin-top:0;color:#12356b">Set class mark-entry dates</h3>
+      <form id="markScheduleForm" class="data-form">
+        <div><label for="scheduleClass">Class</label><select id="scheduleClass" required></select></div>
+        <div><label for="scheduleYear">Academic year</label><input id="scheduleYear" value="2019 E.C." required></div>
+        <div><label for="scheduleSemester">Semester</label><select id="scheduleSemester"><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div>
+        <div><label for="scheduleOpens">Opening date and time</label><input id="scheduleOpens" type="datetime-local"></div>
+        <div><label for="scheduleCloses">Closing date and time</label><input id="scheduleCloses" type="datetime-local"></div>
+        <div><label><input id="scheduleManualLock" type="checkbox" style="width:auto;margin-right:6px">Lock this class manually</label></div>
+        <div style="align-self:end"><button id="saveMarkSchedule" type="submit">Save schedule</button></div>
+      </form>
+      <p id="markScheduleMessage" class="hint" aria-live="polite"></p>
+      <div style="overflow-x:auto"><table><thead><tr><th>Class</th><th>Opens</th><th>Closes</th><th>Status</th><th>Final submission</th></tr></thead><tbody id="markScheduleRows"></tbody></table></div>
+    </section>
+    <section style="background:#f8fbff;border:1px solid #dbeafe">
+      <h3 style="margin-top:0;color:#12356b">Schedule student deactivation</h3>
+      <p class="hint">Select students and choose a deactivation date. On/after that date, their student login is blocked automatically. Leave the date empty to clear a schedule.</p>
+      <label for="studentDeactivationDate">Deactivate on</label><input id="studentDeactivationDate" type="date">
+      <div class="toolbar"><button id="scheduleSelectedStudents" type="button">Schedule selected students</button><button id="clearStudentDeactivation" type="button" style="background:#64748b">Clear selected dates</button></div>
+      <div style="overflow-x:auto"><table><thead><tr><th><input id="selectAllDeactivation" type="checkbox" style="width:auto"></th><th>Student ID</th><th>Name</th><th>Class</th><th>Deactivate on</th><th>Status</th></tr></thead><tbody id="studentDeactivationRows"></tbody></table></div>
+      <p id="studentDeactivationMessage" class="hint" aria-live="polite"></p>
+    </section>
+  </section>
+
+
     <h2 id="dashboardTitle">Performance Dashboard</h2>
     <p class="hint">Live summaries calculated from student marks and attendance saved in Supabase.</p>
     <div class="stats performance-stats">
@@ -433,7 +461,7 @@ th,td{overflow-wrap:anywhere}
       <label for="bulkMarksClass">Class</label><select id="bulkMarksClass"><option value="">Select a class</option></select>
       <div style="overflow-x:auto"><table><thead><tr><th>Student ID</th><th>Student name</th><th>Module 1 /100</th><th>Module 2 /100</th><th>Module 3 /100</th></tr></thead><tbody id="bulkMarksRows"><tr><td colspan="5" class="empty">Select a class to load students.</td></tr></tbody></table></div>
       <div class="toolbar" style="margin-top:12px;flex-wrap:wrap">
-        <button id="saveBulkMarks" type="button">Save all entered marks</button>
+        <button id="saveBulkMarks" type="button">Save all entered marks</button><button id="submitFinalMarks" type="button" style="background:#b42318">Submit final marks & lock class</button>
         <button id="exportMarksPdf" type="button" style="background:#b42318">Export PDF</button>
         <button id="exportMarksExcel" type="button" style="background:#16803c">Export Excel</button>
         <span id="bulkMarksMessage" class="hint" aria-live="polite"></span>
@@ -529,12 +557,19 @@ async function showDashboard(profile) {
   $('adminStudentTools').classList.toggle('hidden', !isAdmin);
   $('assignmentTab').classList.toggle('hidden', !isAdmin);
   $('accountManagementTab').classList.toggle('hidden', !isAdmin);
+  $('scheduleTab').classList.toggle('hidden', !isAdmin);
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
+  $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(cls => '<option value="'+esc(cls.id)+'">Grade '+cls.grade+' · '+esc(cls.section)+'</option>').join('');
   await loadTeacherAssignments();
+  if (isAdmin) {
+    const dueResult = await supabaseClient.rpc('admin_process_due_student_deactivations');
+    if (dueResult.error) console.warn('Scheduled deactivation processing:', dueResult.error.message);
+  }
   await loadStudents();
+  await loadMarkSchedules();
   if (isAdmin) {
     await loadParentAccounts();
     await loadAccountManagement();
@@ -576,6 +611,7 @@ async function loadClasses() {
     return;
   }
   classes = data || [];
+  if ($('scheduleClass')) $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">Grade '+item.grade+' · '+esc(item.section)+'</option>').join('');
   if (select) {
     select.innerHTML = '<option value="">Select class</option>';
     classes.forEach((item) => {
@@ -626,7 +662,7 @@ function renderTeacherAssignments() {
 
 async function loadStudents() {
   const { data, error } = await supabaseClient.from('students')
-    .select('id, student_code, full_name, class_id, is_active')
+    .select('id, student_code, full_name, class_id, is_active, deactivate_on')
     .order('full_name');
   if (error) {
     console.error('Student loading error:', error.message);
@@ -643,7 +679,8 @@ async function loadStudents() {
       grade: cls ? 'Grade ' + cls.grade : 'Unassigned',
       section: cls ? cls.section : '—',
       classId: row.class_id,
-      isActive: row.is_active !== false
+      isActive: row.is_active !== false,
+      deactivateOn: row.deactivate_on || null
     };
   });
 }
@@ -683,6 +720,99 @@ async function loadMarks() {
 }
 
 function renderBulkMarks() {
+function markScheduleForClass(classId, year='2019 E.C.', semester=1) {
+  return markSchedules.find(item => item.class_id === classId && item.academic_year === year && Number(item.semester) === Number(semester));
+}
+function scheduleStatus(item) {
+  if (item.manually_locked) return 'Manually locked';
+  if (item.final_submitted_at) return 'Final marks submitted · Locked';
+  const now = Date.now();
+  if (item.opens_at && now < new Date(item.opens_at).getTime()) return 'Not open yet';
+  if (item.closes_at && now >= new Date(item.closes_at).getTime()) return 'Deadline passed · Locked';
+  if (item.opens_at || item.closes_at) return 'Open';
+  return 'No schedule · Open';
+}
+async function loadMarkSchedules() {
+  const {data,error}=await supabaseClient.from('mark_entry_schedules').select('*').order('updated_at',{ascending:false});
+  if(error){console.warn('Could not load mark schedules:',error.message);return;}
+  markSchedules=data||[];
+  renderMarkSchedules();
+  renderStudentDeactivationRows();
+  updateMarkEntryControls();
+}
+function renderMarkSchedules() {
+  if(!$('markScheduleRows')) return;
+  $('markScheduleRows').innerHTML=markSchedules.length?markSchedules.map(item=>{
+    const cls=classes.find(x=>x.id===item.class_id);
+    return '<tr><td>Grade '+(cls?.grade??'—')+' · '+esc(cls?.section??'—')+'</td><td>'+ (item.opens_at?esc(new Date(item.opens_at).toLocaleString()):'Not set')+
+      '</td><td>'+(item.closes_at?esc(new Date(item.closes_at).toLocaleString()):'Not set')+'</td><td>'+esc(scheduleStatus(item))+
+      '</td><td>'+(item.final_submitted_at?esc(new Date(item.final_submitted_at).toLocaleString()):'—')+'</td></tr>';
+  }).join(''):'<tr><td colspan="5" class="empty">No mark-entry schedules configured. Mark entry remains open.</td></tr>';
+}
+function renderStudentDeactivationRows() {
+  if(!$('studentDeactivationRows')) return;
+  $('studentDeactivationRows').innerHTML=students.map(s=>'<tr><td><input type="checkbox" data-deactivation-student="'+esc(s.dbId)+'" style="width:auto"></td><td>'+esc(s.id)+'</td><td>'+esc(s.name)+'</td><td>'+esc(s.grade+' · '+s.section)+'</td><td>'+(s.deactivateOn?esc(s.deactivateOn):'—')+'</td><td>'+(s.isActive?'<span class="role-pill">Active</span>':'<span class="role-pill" style="background:#fee2e2;color:#991b1b">Inactive</span>')+'</td></tr>').join('')||'<tr><td colspan="6" class="empty">No students registered.</td></tr>';
+}
+function updateMarkEntryControls() {
+  const selectedStudent=students.find(s=>s.id===$('marksStudent')?.value);
+  const selectedClass=$('bulkMarksClass')?.value;
+  const one=selectedStudent?markScheduleForClass(selectedStudent.classId):null;
+  const bulk=selectedClass?markScheduleForClass(selectedClass):null;
+  const locked=s=>s && (s.manually_locked || s.final_submitted_at || (s.opens_at && Date.now()<new Date(s.opens_at).getTime()) || (s.closes_at && Date.now()>=new Date(s.closes_at).getTime()));
+  const oneLocked=locked(one), bulkLocked=locked(bulk);
+  $('marksForm').querySelector('button[type="submit"]').disabled=!!oneLocked;
+  $('marksForm').querySelectorAll('input').forEach(el=>el.disabled=!!oneLocked);
+  $('saveBulkMarks').disabled=!!bulkLocked;
+  $('submitFinalMarks').disabled=!selectedClass || !!bulkLocked;
+  $('bulkMarksMessage').textContent=bulkLocked?'Mark entry is locked for this class. Contact the administrator.':(oneLocked?'Mark entry is locked for the selected student’s class.':'');
+}
+$('markScheduleForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(currentRole!=='admin')return;
+  const classId=$('scheduleClass').value, year=$('scheduleYear').value.trim(), semester=Number($('scheduleSemester').value);
+  const toIso=id=>$(id).value?new Date($ (id).value).toISOString():null;
+  let opens,closes;
+  try{opens=toIso('scheduleOpens');closes=toIso('scheduleCloses');}catch(e){$('markScheduleMessage').textContent='Enter valid opening and closing dates.';return;}
+  const button=$('saveMarkSchedule');button.disabled=true;button.textContent='Saving...';
+  try{
+    const {data,error}=await supabaseClient.rpc('admin_save_mark_schedule',{p_class_id:classId,p_academic_year:year,p_semester:semester,p_opens_at:opens,p_closes_at:closes,p_locked:$('scheduleManualLock').checked});
+    if(error)throw error;if(!data?.ok)throw new Error(data?.message||'Could not save schedule.');
+    $('markScheduleMessage').textContent=data.message;await loadMarkSchedules();
+  }catch(error){$('markScheduleMessage').textContent='Could not save schedule: '+error.message;}
+  finally{button.disabled=false;button.textContent='Save schedule';}
+});
+$('scheduleSelectedStudents').addEventListener('click',async()=>{
+  if(currentRole!=='admin')return;
+  const ids=Array.from(document.querySelectorAll('[data-deactivation-student]:checked')).map(el=>el.dataset.deactivationStudent);
+  if(!ids.length){$('studentDeactivationMessage').textContent='Select at least one student.';return;}
+  const date=$('studentDeactivationDate').value||null;
+  const {data,error}=await supabaseClient.rpc('admin_schedule_student_deactivation',{p_student_ids:ids,p_deactivate_on:date});
+  if(error||!data?.ok){$('studentDeactivationMessage').textContent='Could not save dates: '+(error?.message||data?.message||'Unknown error');return;}
+  $('studentDeactivationMessage').textContent=data.message+' ('+data.updated+' student(s)).';
+  await loadStudents();renderStudentDeactivationRows();render();
+});
+$('clearStudentDeactivation').addEventListener('click',async()=>{
+  if(currentRole!=='admin')return;
+  const ids=Array.from(document.querySelectorAll('[data-deactivation-student]:checked')).map(el=>el.dataset.deactivationStudent);
+  if(!ids.length){$('studentDeactivationMessage').textContent='Select at least one student.';return;}
+  const {data,error}=await supabaseClient.rpc('admin_schedule_student_deactivation',{p_student_ids:ids,p_deactivate_on:null});
+  if(error||!data?.ok){$('studentDeactivationMessage').textContent='Could not clear dates: '+(error?.message||data?.message||'Unknown error');return;}
+  $('studentDeactivationMessage').textContent=data.message+' ('+data.updated+' student(s)).';
+  await loadStudents();renderStudentDeactivationRows();render();
+});
+$('selectAllDeactivation').addEventListener('change',()=>{
+  document.querySelectorAll('[data-deactivation-student]').forEach(el=>el.checked=$('selectAllDeactivation').checked);
+});
+$('submitFinalMarks').addEventListener('click',async()=>{
+  if(!['admin','teacher'].includes(currentRole))return;
+  const classId=$('bulkMarksClass').value;
+  if(!classId){$('bulkMarksMessage').textContent='Select a class first.';return;}
+  if(!confirm('Submit final marks for this class and lock teacher mark editing? Admin can reopen the schedule later.'))return;
+  const {data,error}=await supabaseClient.rpc('teacher_submit_final_marks',{p_class_id:classId,p_academic_year:'2019 E.C.',p_semester:1});
+  if(error||!data?.ok){$('bulkMarksMessage').textContent='Could not submit final marks: '+(error?.message||data?.message||'Unknown error');return;}
+  $('bulkMarksMessage').textContent=data.message;await loadMarkSchedules();renderBulkMarks();
+});
+
   const classId = $('bulkMarksClass').value;
   if (!classId) {
     $('bulkMarksRows').innerHTML = '<tr><td colspan="5" class="empty">Select a class to load students.</td></tr>';
@@ -1126,6 +1256,8 @@ $('studentSearch').addEventListener('input', render);
 $('studentClassFilter').addEventListener('change', render);
 
 let editingStudentDbId = null;
+let markSchedules = [];
+
 function resetStudentEditor() {
   editingStudentDbId = null;
   $('studentForm').reset();
@@ -1255,7 +1387,9 @@ $('marksForm').addEventListener('submit', async (event) => {
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in first.');
   const student = students.find((item) => item.id === $('marksStudent').value);
   if (!student) return alert('Register a student first.');
-  const entered = ['module1','module2','module3'].map((id) => $(id).value.trim() === '' ? null : Number($(id).value));
+  const schedule=markScheduleForClass(student.classId);
+  if(currentRole!=='admin' && schedule && (schedule.manually_locked || schedule.final_submitted_at || (schedule.opens_at && Date.now()<new Date(schedule.opens_at).getTime()) || (schedule.closes_at && Date.now()>=new Date(schedule.closes_at).getTime()))) return alert('Mark entry is locked for this class. Contact the administrator.');
+  const entered = ['module1,'module2','module3'].map((id) => $(id).value.trim() === '' ? null : Number($(id).value));
   if (entered.every((value) => value === null)) return alert('Enter at least one module mark.');
   if (entered.some((value) => value !== null && (!Number.isFinite(value) || value < 0 || value > 100))) return alert('Each entered mark must be between 0 and 100.');
   const button = $('marksForm').querySelector('button[type="submit"]');
@@ -1289,6 +1423,7 @@ $('marksForm').addEventListener('submit', async (event) => {
 $('bulkMarksClass').addEventListener('change', () => {
   $('bulkMarksMessage').textContent = '';
   renderBulkMarks();
+  updateMarkEntryControls();
 });
 
 $('exportMarksExcel').addEventListener('click', downloadMarksExcel);
@@ -1297,6 +1432,8 @@ $('exportMarksPdf').addEventListener('click', exportMarksPdf);
 $('saveBulkMarks').addEventListener('click', async () => {
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in as school staff.');
   const classId = $('bulkMarksClass').value;
+  const schedule=markScheduleForClass(classId);
+  if(currentRole!=='admin' && schedule && (schedule.manually_locked || schedule.final_submitted_at || (schedule.opens_at && Date.now()<new Date(schedule.opens_at).getTime()) || (schedule.closes_at && Date.now()>=new Date(schedule.closes_at).getTime()))) { $('bulkMarksMessage').textContent='Mark entry is locked for this class. Contact the administrator.'; return; }
   if (!classId) {
     $('bulkMarksMessage').textContent = 'Please select a class first.';
     return;
