@@ -810,12 +810,13 @@ $('submitFinalMarks').addEventListener('click',async()=>{
   if(!classId){$('bulkMarksMessage').textContent='Select a class first.';return;}
   if(!confirm('Submit final marks for this class and lock teacher mark editing? Admin can reopen the schedule later.'))return;
   const {data,error}=await supabaseClient.rpc('teacher_submit_final_marks',{p_class_id:classId,p_academic_year:'2019 E.C.',p_semester:1});
-
-function renderBulkMarks() {
   if(error||!data?.ok){$('bulkMarksMessage').textContent='Could not submit final marks: '+(error?.message||data?.message||'Unknown error');return;}
-  $('bulkMarksMessage').textContent=data.message;await loadMarkSchedules();renderBulkMarks();
+  $('bulkMarksMessage').textContent=data.message;
+  await loadMarkSchedules();
+  renderBulkMarks();
 });
 
+function renderBulkMarks() {
   const classId = $('bulkMarksClass').value;
   if (!classId) {
     $('bulkMarksRows').innerHTML = '<tr><td colspan="5" class="empty">Select a class to load students.</td></tr>';
