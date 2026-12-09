@@ -1319,6 +1319,7 @@ $('examForm').addEventListener('submit',async event=>{
   if(!Number.isFinite(starts.getTime()) || !Number.isFinite(ends.getTime()) || ends<=starts) {
     $('examFormMessage').textContent='Please enter a valid schedule. The end must be after the start.'; return;
   }
+  const wasEditing=Boolean($('examEditId').value);
   const button=$('saveExamButton'); button.disabled=true; button.textContent='Saving...';
   try {
     const {data,error}=await supabaseClient.rpc('staff_save_exam',{
@@ -1328,12 +1329,12 @@ $('examForm').addEventListener('submit',async event=>{
       p_duration_minutes:Number($('examDuration').value),p_results_visible:$('examResultsVisible').checked
     });
     if(error) throw error;
-    $('examFormMessage').textContent=$('examEditId').value?'Exam changes saved.':'Exam draft saved. Now add questions below.';
+    $('examFormMessage').textContent=wasEditing?'Exam changes saved.':'Exam draft saved. Now add questions below.';
     resetExamForm();
     await loadStaffExams();
     if(data) await loadExamQuestions(data);
   } catch(error) { $('examFormMessage').textContent='Could not save exam: '+error.message; }
-  finally { button.disabled=false; button.textContent=$('examEditId').value?'Save changes':'Save exam draft'; }
+  finally { button.disabled=false; button.textContent='Save exam draft'; }
 });
 $('cancelExamEdit').addEventListener('click',resetExamForm);
 function updateExamQuestionTypeFields() {
