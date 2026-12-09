@@ -316,7 +316,18 @@ th,td{overflow-wrap:anywhere}
 
   <section id="accounts" class="panel">
     <h2>Account & Password Management</h2>
-    <p class="hint">Admin only. Search teachers, students and parents, then set a new temporary password. Existing passwords are never displayed.</p>
+    <p class="hint">Admin only. Create teacher accounts, search accounts and reset passwords. Existing passwords are never displayed.</p>
+    <section style="background:#f8fbff;border:1px solid #dbeafe;margin:12px 0">
+      <h3 style="margin-top:0;color:#12356b">Add a new teacher</h3>
+      <p class="hint">Create the teacher's login and school profile here. After saving, use Teacher assignments to give the teacher access to classes.</p>
+      <form id="createTeacherForm" class="data-form">
+        <div><label for="newTeacherName">Teacher full name</label><input id="newTeacherName" autocomplete="name" placeholder="Full name" required></div>
+        <div><label for="newTeacherEmail">Teacher email</label><input id="newTeacherEmail" type="email" autocomplete="email" placeholder="name@example.com" required></div>
+        <div><label for="newTeacherPassword">Temporary password (8–72 characters)</label><input id="newTeacherPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+        <div style="display:flex;align-items:end"><button id="createTeacherButton" type="submit">Create teacher account</button></div>
+      </form>
+      <p id="createTeacherMessage" class="hint" aria-live="polite"></p>
+    </section>
     <label for="accountSearch">Search by name, email, Student ID or phone</label>
     <input id="accountSearch" placeholder="Type a name, email, ID or phone number">
     <p id="accountManagementMessage" class="hint" aria-live="polite">Loading account list...</p>
@@ -929,6 +940,35 @@ function renderAccountManagement() {
   $('accountManagementMessage').textContent = rows.length + ' account(s) shown. Passwords are protected and cannot be viewed.';
 }
 $('accountSearch').addEventListener('input', renderAccountManagement);
+$('createTeacherForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (currentRole !== 'admin') return alert('Only the administrator can create teacher accounts.');
+  const fullName = $('newTeacherName').value.trim();
+  const email = $('newTeacherEmail').value.trim().toLowerCase();
+  const password = $('newTeacherPassword').value;
+  if (!fullName || !email || password.length < 8 || password.length > 72) {
+    $('createTeacherMessage').textContent = 'Enter the teacher name, a valid email and a password of 8–72 characters.';
+    return;
+  }
+  const button = $('createTeacherButton');
+  button.disabled = true; button.textContent = 'Creating...';
+  $('createTeacherMessage').textContent = 'Creating the secure login and teacher profile...';
+  try {
+    const { data, error } = await supabaseClient.functions.invoke('admin-account-management', {
+      body: { action: 'create_teacher', fullName, email, password }
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.error || 'Teacher account could not be created.');
+    $('createTeacherForm').reset();
+    $('createTeacherMessage').textContent = 'Teacher account created successfully for ' + (data.name || fullName) + '. Give the temporary password privately. Next, open Teacher assignments and assign the teacher to classes.';
+    await loadAccountManagement();
+    await loadTeacherAssignments();
+  } catch (error) {
+    $('createTeacherMessage').textContent = 'Could not create teacher: ' + error.message;
+  } finally {
+    button.disabled = false; button.textContent = 'Create teacher account';
+  }
+});
 $('accountManagementRows').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-reset-account]');
   if (!button) return;
