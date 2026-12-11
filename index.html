@@ -474,6 +474,13 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       <section style="background:#f8fbff;border:1px solid #dbeafe;margin:12px 0;padding:14px;border-radius:12px">
         <h4 style="margin:0 0 8px;color:#12356b">Import question paper (PDF or Word)</h4>
         <p class="hint">Upload a text-based PDF or .docx file. The system extracts numbered questions, detects likely types and prepares an editable review list. Scanned PDFs may need OCR or manual typing.</p>
+        <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:12px 0">
+          <h4 style="margin:0 0 8px;color:#12356b">Or copy and paste questions</h4>
+          <p class="hint">Paste a complete question set. Number each question (1., 2., 3. or Q1, Q2). Keep options on separate lines. Questions will be separated and prepared for review.</p>
+          <label for="examQuestionPaste">Paste questions here</label>
+          <textarea id="examQuestionPaste" rows="9" placeholder="1. What is a computer?&#10;A. An electronic device&#10;B. A type of food&#10;C. A vehicle&#10;D. A plant&#10;&#10;2. HTML stands for HyperText Markup Language. (True/False)&#10;&#10;3. Explain the function of a CPU."></textarea>
+          <div class="toolbar"><button id="preparePastedQuestions" type="button">Prepare pasted questions</button></div>
+        </div>
         <label for="examPaperFile">Question paper file</label>
         <input id="examPaperFile" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
         <div class="data-form" style="margin-top:8px">
@@ -1464,6 +1471,26 @@ function renderImportedExamPaperReview() {
   $('importExamPaperQuestions').classList.toggle('hidden',!rows);
   $('clearExamPaperReview').classList.toggle('hidden',!rows);
 }
+$('preparePastedQuestions').addEventListener('click',()=>{
+  const pasted=$('examQuestionPaste').value.trim();
+  if(!pasted){$('examPaperMessage').textContent='Paste your questions first.';return;}
+  const blocks=splitImportedQuestions(pasted);
+  if(!blocks.length){$('examPaperMessage').textContent='No numbered questions detected. Number each question (1., 2., 3. or Q1).';return;}
+  importedExamPaperQuestions=blocks.map((q,i)=>({
+    text:q,
+    type:detectImportedQuestionType(q),
+    options:(q.match(/(?:^|\\n)\\s*(?:[A-Da-d][.)])\\s*.+/gm)||[]).map(x=>x.trim()).join('\\n'),
+    answer:'',
+    originalPosition:i+1
+  }));
+  if($('examImportOrder').value==='grouped'){
+    const order={multiple_choice:1,true_false:2,matching:3,workout:4};
+    importedExamPaperQuestions.sort((a,b)=>order[a.type]-order[b.type]||a.originalPosition-b.originalPosition);
+  }
+  renderImportedExamPaperReview();
+  $('examPaperMessage').textContent=blocks.length+' pasted question(s) prepared. Review each question, type, options, points and answer key before saving.';
+  $('examPaperReview').scrollIntoView({behavior:'smooth',block:'start'});
+});
 $('extractExamPaper').addEventListener('click',async()=>{
   const file=$('examPaperFile').files?.[0];
   if(!file) { $('examPaperMessage').textContent='Choose a PDF or Word .docx file first.'; return; }
