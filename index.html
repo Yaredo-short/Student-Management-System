@@ -940,9 +940,7 @@ function renderMarkSchedules() {
   if(!$('markScheduleRows')) return;
   $('markScheduleRows').innerHTML=markSchedules.length?markSchedules.map(item=>{
     const cls=classes.find(x=>x.id===item.class_id);
-    return '<tr><td>Grade '+(cls?.grade??'—')+' · '+esc(cls?.section??'—')+'</td><td>'+ (item.opens_at?esc(new Date(item.opens_at).toLocaleString()):'Not set')+
-      '</td><td>'+(item.closes_at?esc(new Date(item.closes_at).toLocaleString()):'Not set')+'</td><td>'+esc(scheduleStatus(item))+
-      '</td><td>'+(item.final_submitted_at?esc(new Date(item.final_submitted_at).toLocaleString()):'—')+'</td><td><button type="button" data-schedule-lock="${esc(item.id)}" data-lock="true" style="background:#b91c1c">Lock</button> <button type="button" data-schedule-lock="${esc(item.id)}" data-lock="false" style="background:#15803d">Unlock</button></td></tr>';
+    return `<tr><td>Grade ${esc(cls?.grade??'—')} · ${esc(cls?.section??'—')}<br><small>${esc(item.academic_year)} · Semester ${Number(item.semester)}</small></td><td>${item.opens_at?esc(new Date(item.opens_at).toLocaleString()):'Not set'}</td><td>${item.closes_at?esc(new Date(item.closes_at).toLocaleString()):'Not set'}</td><td>${esc(scheduleStatus(item))}</td><td>${item.final_submitted_at?esc(new Date(item.final_submitted_at).toLocaleString()):'—'}</td><td><button type="button" data-schedule-edit="${esc(item.id)}">Edit / Reschedule</button> <button type="button" data-schedule-lock="${esc(item.id)}" data-lock="true" style="background:#b91c1c">Lock</button> <button type="button" data-schedule-lock="${esc(item.id)}" data-lock="false" style="background:#15803d">Unlock / Reopen</button></td></tr>`;
   }).join(''):'<tr><td colspan="6" class="empty">No mark-entry schedules configured. Mark entry remains open.</td></tr>';
 }
 function renderStudentDeactivationRows() {
@@ -963,12 +961,34 @@ function updateMarkEntryControls() {
   $('bulkMarksMessage').textContent=bulkLocked?'Mark entry is locked for this class. Contact the administrator.':(oneLocked?'Mark entry is locked for the selected student’s class.':'');
 }
 $('markScheduleRows').addEventListener('click',async event=>{
+  if(currentRole!=='admin')return;
+  const editButton=event.target.closest('button[data-schedule-edit]');
+  if(editButton){
+    const item=markSchedules.find(row=>row.id===editButton.dataset.scheduleEdit);
+    if(!item)return;
+    const localValue=value=>{
+      if(!value)return '';
+      const d=new Date(value);
+      const pad=n=>String(n).padStart(2,'0');
+      return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+    };
+    $('scheduleClass').value=item.class_id;
+    $('scheduleYear').value=item.academic_year;
+    $('scheduleSemester').value=String(item.semester);
+    $('scheduleOpens').value=localValue(item.opens_at);
+    $('scheduleCloses').value=localValue(item.closes_at);
+    $('scheduleManualLock').checked=!!item.manually_locked;
+    $('saveMarkSchedule').textContent='Update schedule';
+    $('markScheduleMessage').textContent='Editing schedule. Change the dates or lock setting, then select Update schedule.';
+    $('markScheduleForm').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
   const button=event.target.closest('button[data-schedule-lock]');
-  if(!button || currentRole!=='admin')return;
+  if(!button)return;
   const scheduleId=button.dataset.scheduleLock;
   const locked=button.dataset.lock==='true';
   const action=locked?'lock':'unlock';
-  if(!confirm((locked?'Lock':'Unlock')+' mark entry for this class?'))return;
+  if(!confirm((locked?'Manually lock':'Remove manual lock and reopen')+' mark entry for this class?'))return;
   button.disabled=true;
   try{
     const {data,error}=await supabaseClient.rpc('admin_set_mark_schedule_lock',{p_schedule_id:scheduleId,p_locked:locked});
@@ -993,8 +1013,10 @@ $('markScheduleForm').addEventListener('submit',async event=>{
     const {data,error}=await supabaseClient.rpc('admin_save_mark_schedule',{p_class_id:classId,p_academic_year:year,p_semester:semester,p_opens_at:opens,p_closes_at:closes,p_locked:$('scheduleManualLock').checked});
     if(error)throw error;if(!data?.ok)throw new Error(data?.message||'Could not save schedule.');
     $('markScheduleMessage').textContent=data.message;await loadMarkSchedules();
+    $('scheduleManualLock').checked=false;
+    button.textContent='Save schedule';
   }catch(error){$('markScheduleMessage').textContent='Could not save schedule: '+error.message;}
-  finally{button.disabled=false;button.textContent='Save schedule';}
+  finally{button.disabled=false;if(button.textContent==='Saving...')button.textContent='Save schedule';}
 });
 $('scheduleSelectedStudents').addEventListener('click',async()=>{
   if(currentRole!=='admin')return;
