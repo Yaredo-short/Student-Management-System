@@ -2331,6 +2331,7 @@ async function submitStudentExamAttempt(autoSubmitted=false) {
       await saveStudentExamQuestion(card.dataset.studentQuestion,true);
     }
     await studentExamSaveQueue;
+    if(!activeStudentExamState)return;
     const {data,error}=await supabaseClient.rpc('student_submit_exam',{
       p_student_code:studentPortalStudentCode,p_password:studentPortalCurrentPassword,
       p_attempt_id:activeStudentExamState.attemptId
