@@ -2319,7 +2319,7 @@ async function startStudentExam(examId) {
     $('studentExamMessage').textContent='Exam started. Your answers are saved as you work.';
     $('studentExamWorkspace').scrollIntoView({behavior:'smooth',block:'start'});
     startStudentExamCountdown();
-  }catch(error){message.textContent='Could not start exam: '+error.message;await loadStudentExamDashboard();}
+  }catch(error){releaseStudentExamTabLock();message.textContent='Could not start exam: '+error.message;await loadStudentExamDashboard();}
 }
 
 function startStudentExamCountdown() {
@@ -2397,12 +2397,13 @@ window.addEventListener('storage',event=>{
     $('studentExamQuestionList').setAttribute('inert','');$('submitStudentExam').disabled=true;
   }}catch(_e){}
 });
-['copy','cut','paste','contextmenu','dragstart','selectstart'].forEach(type=>{
+['copy','cut','paste','contextmenu','dragstart'].forEach(type=>{
   $('studentExamWorkspace').addEventListener(type,event=>{
     if(!activeStudentExamState)return;event.preventDefault();
     if(['copy','cut','paste'].includes(type))$('studentExamSaveStatus').textContent='Copy, cut and paste are disabled during this exam.';
   });
 });
+$('studentExamQuestionList').addEventListener('selectstart',event=>{if(activeStudentExamState&&event.target.closest('p'))event.preventDefault();});
 $('studentExamWorkspace').addEventListener('keydown',event=>{
   if(!activeStudentExamState)return;const key=String(event.key||'').toLowerCase();
   if((event.ctrlKey||event.metaKey)&&['a','c','x','v','p','s'].includes(key)){
