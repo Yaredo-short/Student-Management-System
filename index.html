@@ -1484,7 +1484,7 @@ async function extractQuestionPaperText(file) {
         if(!line){line={y:item.y,parts:[]};pageLines.push(line);}
         line.parts.push(item);
       });
-      pages.push(pageLines.sort((a,b)=>b.y-a.y).map(line=>line.parts.sort((a,b)=>a.x-b.x).map(item=>item.text).join(' ')).join('\\n'));
+      pages.push(pageLines.sort((a,b)=>b.y-a.y).map(line=>line.parts.sort((a,b)=>a.x-b.x).map(item=>item.text).join(' ')).join('\n'));
     }
     return pages.join('\n');
   }
