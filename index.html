@@ -2250,8 +2250,8 @@ function renderStudentExamQuestions(questions, savedAnswers) {
   }).join('');
 }
 
-async function saveStudentExamQuestion(questionId) {
-  if(!activeStudentExamState||studentExamSubmitting)return;
+async function saveStudentExamQuestion(questionId,force=false) {
+  if(!activeStudentExamState||(studentExamSubmitting&&!force))return;
   const card=$('studentExamQuestionList').querySelector('[data-student-question="'+questionId+'"]');
   if(!card)return;
   const type=card.dataset.questionType;
@@ -2265,7 +2265,7 @@ async function saveStudentExamQuestion(questionId) {
   }
   const payload=answer;
   studentExamSaveQueue=studentExamSaveQueue.then(async()=>{
-    if(!activeStudentExamState||studentExamSubmitting)return;
+    if(!activeStudentExamState||(studentExamSubmitting&&!force))return;
     $('studentExamSaveStatus').textContent='Saving answer...';
     const {data,error}=await supabaseClient.rpc('student_save_exam_answer',{
       p_student_code:studentPortalStudentCode,p_password:studentPortalCurrentPassword,
@@ -2327,6 +2327,9 @@ async function submitStudentExamAttempt(autoSubmitted=false) {
   $('submitStudentExam').disabled=true;
   $('studentExamSaveStatus').textContent='Saving final answers...';
   try{
+    for(const card of $('studentExamQuestionList').querySelectorAll('[data-student-question]')) {
+      await saveStudentExamQuestion(card.dataset.studentQuestion,true);
+    }
     await studentExamSaveQueue;
     const {data,error}=await supabaseClient.rpc('student_submit_exam',{
       p_student_code:studentPortalStudentCode,p_password:studentPortalCurrentPassword,
