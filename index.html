@@ -282,6 +282,17 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       </div>
       <p id="studentExamMessage" class="hint" aria-live="polite">Loading your exams...</p>
       <div id="studentExamRows"></div>
+      <section id="studentExamWorkspace" class="hidden" style="margin-top:14px;padding:14px;background:#fff;border:2px solid #2563eb;border-radius:10px">
+        <div class="toolbar" style="justify-content:space-between;align-items:center">
+          <div><h3 id="activeStudentExamTitle" style="margin:0">Exam</h3><p id="studentExamSaveStatus" class="hint" aria-live="polite">Answers are saved to the school database.</p></div>
+          <strong id="studentExamCountdown" style="font-size:1.2rem;color:#b91c1c">--:--</strong>
+        </div>
+        <div id="studentExamQuestionList"></div>
+        <div class="toolbar" style="justify-content:space-between;margin-top:14px">
+          <span class="hint">Check your answers before submitting.</span>
+          <button id="submitStudentExam" type="button" class="danger">Submit exam</button>
+        </div>
+      </section>
     </section>
     <div id="studentPortalResults">
       <h3>My examination results</h3>
@@ -2171,14 +2182,19 @@ let studentPortalCurrentStudent = null;
 let studentPortalCurrentMarks = [];
 let studentPortalCurrentAttendance = {};
 
+
+let activeStudentExamState = null;
+let studentExamTimerHandle = null;
+let studentExamSubmitting = false;
+let studentExamSaveQueue = Promise.resolve();
+
 async function loadStudentExamDashboard() {
   const message=$('studentExamMessage'), target=$('studentExamRows');
   if(!studentPortalStudentCode || !studentPortalCurrentPassword){message.textContent='Please log in again to view your exams.';return;}
   message.textContent='Loading your exams...'; target.innerHTML='';
   try{
     const {data,error}=await supabaseClient.rpc('student_portal_list_exams',{
-      p_student_code:studentPortalStudentCode,
-      p_password:studentPortalCurrentPassword
+      p_student_code:studentPortalStudentCode,p_password:studentPortalCurrentPassword
     });
     if(error)throw error;
     if(!data?.ok)throw new Error(data?.message||'Could not load exams.');
@@ -2189,17 +2205,161 @@ async function loadStudentExamDashboard() {
       const start=new Date(exam.starts_at), end=new Date(exam.ends_at);
       const availability=exam.availability==='available'?'Available now':exam.availability==='upcoming'?'Upcoming':'Closed';
       const color=exam.availability==='available'?'#15803d':exam.availability==='upcoming'?'#1d4ed8':'#64748b';
+      const submitted=['submitted','auto_submitted'].includes(exam.attempt_status);
       const attempt=exam.attempt_status==='submitted'?'Submitted':exam.attempt_status==='auto_submitted'?'Auto-submitted':exam.attempt_status==='in_progress'?'In progress':'Not started';
       const score=exam.score!==null && exam.score!==undefined?' · Score: '+Number(exam.score).toFixed(2)+' / '+Number(exam.max_score||0).toFixed(2):'';
-      return '<article class="announcement-card" style="background:#fff"><div class="toolbar" style="justify-content:space-between"><h4>'+esc(exam.title)+'</h4><span style="font-weight:800;color:'+color+'">'+availability+'</span></div>'+
+      const action=exam.availability==='available'&&!submitted
+        ?'<button type="button" data-start-student-exam="'+esc(exam.id)+'">'+(exam.attempt_status==='in_progress'?'Continue exam':'Start exam')+'</button>'
+        : '';
+      return '<article class="announcement-card" style="background:#fff;margin:10px 0"><div class="toolbar" style="justify-content:space-between"><h4>'+esc(exam.title)+'</h4><span style="font-weight:800;color:'+color+'">'+availability+'</span></div>'+
         (exam.description?'<p>'+esc(exam.description)+'</p>':'')+
         '<p class="hint">Starts: '+esc(start.toLocaleString())+'<br>Ends: '+esc(end.toLocaleString())+
-        '<br>Duration: '+Number(exam.duration_minutes)+' minutes<br>Attempt: '+attempt+esc(score)+'</p></article>';
+        '<br>Duration: '+Number(exam.duration_minutes)+' minutes<br>Attempt: '+attempt+esc(score)+'</p>'+action+'</article>';
     }).join('');
   }catch(error){message.textContent='Could not load exams: '+error.message;}
 }
 $('refreshStudentExams').addEventListener('click',loadStudentExamDashboard);
 
+function renderStudentExamQuestions(questions, savedAnswers) {
+  const saved=new Map((savedAnswers||[]).map(a=>[a.question_id,a.answer_text]));
+  $('studentExamQuestionList').innerHTML=(questions||[]).map((q,index)=>{
+    const old=saved.get(q.id)||'';
+    let controls='';
+    if(q.question_type==='multiple_choice'||q.question_type==='true_false'){
+      let selected=old;
+      controls=(Array.isArray(q.options)?q.options:[]).map((option,i)=>
+        '<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;padding:8px;background:#f8fafc;border-radius:6px">'+
+        '<input type="radio" name="student-answer-'+esc(q.id)+'" value="'+esc(option)+'" '+(selected===option?'checked':'')+'>'+
+        '<span>'+esc(option)+'</span></label>').join('');
+    } else if(q.question_type==='matching'){
+      let answers=[];try{answers=old?JSON.parse(old):[];}catch(_e){answers=[];}
+      const left=Array.isArray(q.options?.left_items)?q.options.left_items:[];
+      const right=Array.isArray(q.options?.right_items)?q.options.right_items:[];
+      controls='<div style="display:grid;gap:8px">'+left.map((item,i)=>
+        '<label style="display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,1fr);gap:8px;align-items:center">'+
+        '<span>'+esc(item)+'</span><select data-match-index="'+i+'" aria-label="Match for '+esc(item)+'"><option value="">Choose match</option>'+
+        right.map(choice=>'<option value="'+esc(choice)+'" '+(answers[i]===choice?'selected':'')+'>'+esc(choice)+'</option>').join('')+
+        '</select></label>').join('')+'</div>';
+    } else {
+      controls='<textarea data-workout-answer rows="5" maxlength="10000" placeholder="Write your answer here..." style="width:100%;margin-top:8px">'+esc(old)+'</textarea>';
+    }
+    const typeLabel={multiple_choice:'Multiple choice',true_false:'True / False',matching:'Matching',workout:'Workout / Written'}[q.question_type]||'Question';
+    return '<article data-student-question="'+esc(q.id)+'" data-question-type="'+esc(q.question_type)+'" style="padding:12px;margin:12px 0;border:1px solid #dbeafe;border-radius:8px">'+
+      '<div class="toolbar" style="justify-content:space-between"><strong>Question '+(index+1)+'</strong><span class="hint">'+typeLabel+' · '+Number(q.points)+' point(s)</span></div>'+
+      '<p style="white-space:pre-wrap">'+esc(q.question_text)+'</p>'+controls+'</article>';
+  }).join('');
+}
+
+async function saveStudentExamQuestion(questionId) {
+  if(!activeStudentExamState||studentExamSubmitting)return;
+  const card=$('studentExamQuestionList').querySelector('[data-student-question="'+questionId+'"]');
+  if(!card)return;
+  const type=card.dataset.questionType;
+  let answer='';
+  if(type==='multiple_choice'||type==='true_false'){
+    answer=card.querySelector('input[type="radio"]:checked')?.value||'';
+  } else if(type==='matching'){
+    answer=JSON.stringify(Array.from(card.querySelectorAll('[data-match-index]')).sort((a,b)=>Number(a.dataset.matchIndex)-Number(b.dataset.matchIndex)).map(el=>el.value));
+  } else {
+    answer=card.querySelector('[data-workout-answer]')?.value||'';
+  }
+  const payload=answer;
+  studentExamSaveQueue=studentExamSaveQueue.then(async()=>{
+    if(!activeStudentExamState||studentExamSubmitting)return;
+    $('studentExamSaveStatus').textContent='Saving answer...';
+    const {data,error}=await supabaseClient.rpc('student_save_exam_answer',{
+      p_student_code:studentPortalStudentCode,p_password:studentPortalCurrentPassword,
+      p_attempt_id:activeStudentExamState.attemptId,p_question_id:questionId,p_answer_text:payload
+    });
+    if(error)throw error;
+    if(data?.status==='auto_submitted')throw new Error(data.message||'Time expired; exam submitted.');
+    $('studentExamSaveStatus').textContent='Answer saved.';
+  }).catch(error=>{
+    $('studentExamSaveStatus').textContent='Save issue: '+error.message+' — please check your connection.';
+    if(/time expired|submitted automatically/i.test(error.message)){finishStudentExamView(true);}
+  });
+  return studentExamSaveQueue;
+}
+
+async function startStudentExam(examId) {
+  const message=$('studentExamMessage');
+  message.textContent='Opening exam securely...';
+  try{
+    const {data,error}=await supabaseClient.rpc('student_start_exam',{
+      p_student_code:studentPortalStudentCode,p_password:studentPortalCurrentPassword,p_exam_id:examId
+    });
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.message||'This exam cannot be started.');
+    activeStudentExamState={attemptId:data.attempt_id,examId,deadline:data.deadline,questions:data.questions||[],endAt:performance.now()+Math.max(0,new Date(data.deadline).getTime()-new Date(data.server_now).getTime())};
+    const examCard=$('studentExamRows').querySelector('[data-start-student-exam="'+examId+'"]')?.closest('article');
+    $('activeStudentExamTitle').textContent=examCard?.querySelector('h4')?.textContent||'Online examination';
+    renderStudentExamQuestions(activeStudentExamState.questions,data.answers||[]);
+    $('studentExamWorkspace').classList.remove('hidden');
+    $('studentExamMessage').textContent='Exam started. Your answers are saved as you work.';
+    $('studentExamWorkspace').scrollIntoView({behavior:'smooth',block:'start'});
+    startStudentExamCountdown();
+  }catch(error){message.textContent='Could not start exam: '+error.message;await loadStudentExamDashboard();}
+}
+
+function startStudentExamCountdown() {
+  if(studentExamTimerHandle)clearInterval(studentExamTimerHandle);
+  const tick=()=>{
+    if(!activeStudentExamState)return;
+    const remaining=Math.max(0,Math.ceil((activeStudentExamState.endAt-performance.now())/1000));
+    const mins=Math.floor(remaining/60),secs=remaining%60;
+    $('studentExamCountdown').textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');
+    if(remaining<=0){clearInterval(studentExamTimerHandle);submitStudentExamAttempt(true);}
+  };
+  tick();studentExamTimerHandle=setInterval(tick,1000);
+}
+
+function finishStudentExamView(autoSubmitted) {
+  if(studentExamTimerHandle)clearInterval(studentExamTimerHandle);
+  studentExamTimerHandle=null;activeStudentExamState=null;studentExamSubmitting=false;
+  $('studentExamWorkspace').classList.add('hidden');
+  $('studentExamMessage').textContent=autoSubmitted?'Time ended. Your exam was submitted automatically.':'Your exam was submitted successfully.';
+  loadStudentExamDashboard();
+}
+
+async function submitStudentExamAttempt(autoSubmitted=false) {
+  if(!activeStudentExamState||studentExamSubmitting)return;
+  studentExamSubmitting=true;
+  $('submitStudentExam').disabled=true;
+  $('studentExamSaveStatus').textContent='Saving final answers...';
+  try{
+    await studentExamSaveQueue;
+    const {data,error}=await supabaseClient.rpc('student_submit_exam',{
+      p_student_code:studentPortalStudentCode,p_password:studentPortalCurrentPassword,
+      p_attempt_id:activeStudentExamState.attemptId
+    });
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.message||'Could not submit exam.');
+    finishStudentExamView(autoSubmitted||data.status==='auto_submitted');
+  }catch(error){
+    studentExamSubmitting=false;$('submitStudentExam').disabled=false;
+    $('studentExamSaveStatus').textContent='Submission failed: '+error.message+'. Keep this page open and try again.';
+  }
+}
+
+$('studentExamRows').addEventListener('click',event=>{
+  const button=event.target.closest('[data-start-student-exam]');
+  if(button)startStudentExam(button.dataset.startStudentExam);
+});
+$('studentExamQuestionList').addEventListener('change',event=>{
+  const card=event.target.closest('[data-student-question]');
+  if(card)saveStudentExamQuestion(card.dataset.studentQuestion);
+});
+$('studentExamQuestionList').addEventListener('input',event=>{
+  if(!event.target.matches('[data-workout-answer]'))return;
+  const card=event.target.closest('[data-student-question]');
+  if(!card)return;
+  clearTimeout(event.target._saveDelay);
+  event.target._saveDelay=setTimeout(()=>saveStudentExamQuestion(card.dataset.studentQuestion),700);
+});
+$('submitStudentExam').addEventListener('click',()=>{
+  if(!activeStudentExamState)return;
+  if(confirm('Submit your exam now? You cannot change answers after submission.'))submitStudentExamAttempt(false);
+});
 function performanceLabel(total) {
   if (total == null || !Number.isFinite(Number(total))) return 'Pending';
   const score = Number(total);
