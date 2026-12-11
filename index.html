@@ -1340,9 +1340,12 @@ async function loadStaffExams() {
   $('examRows').innerHTML = staffExams.length ? staffExams.map(exam => {
     const cls = 'Grade ' + exam.grade + ' · ' + exam.section;
     const schedule = new Date(exam.starts_at).toLocaleString() + ' – ' + new Date(exam.ends_at).toLocaleString();
+    const canManage = currentRole === 'admin' || exam.created_by === currentProfile?.id;
+    const removeButton = canManage && Number(exam.attempt_count || 0) === 0
+      ? ' <button type="button" class="danger" data-delete-exam="' + esc(exam.id) + '">Remove</button>' : '';
     const actions = (exam.status === 'draft'
-      ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit</button> <button type="button" data-publish-exam="' + esc(exam.id) + '">Publish</button>'
-      : exam.status === 'published' ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit exam</button> <button type="button" data-close-exam="' + esc(exam.id) + '">Close exam</button>' : '<span class="hint">Closed</span>');
+      ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit schedule</button> <button type="button" data-publish-exam="' + esc(exam.id) + '">Publish</button>'
+      : exam.status === 'published' ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit schedule</button> <button type="button" data-close-exam="' + esc(exam.id) + '">Close exam</button>' : '<span class="hint">Closed</span>') + removeButton;
     return '<tr><td><b>' + esc(exam.title) + '</b><small style="display:block;color:#64748b">' + esc(exam.academic_year) + '</small></td><td>' + esc(cls) +
       '</td><td>' + esc(schedule) + '</td><td>' + esc(exam.duration_minutes) + ' min</td><td>' + esc(exam.question_count) +
       '</td><td>' + esc(exam.status.toUpperCase()) + '</td><td>' + actions + '</td></tr>';
@@ -1622,6 +1625,20 @@ $('examRows').addEventListener('click',async event=>{
   const edit=event.target.closest('[data-edit-exam]');
   const publish=event.target.closest('[data-publish-exam]');
   const close=event.target.closest('[data-close-exam]');
+  const remove=event.target.closest('[data-delete-exam]');
+  if(remove) {
+    if(!confirm('Remove this exam schedule and its questions permanently? This is allowed only when no student has started the exam.')) return;
+    remove.disabled=true;
+    const {error}=await supabaseClient.rpc('staff_delete_exam',{p_exam_id:remove.dataset.deleteExam});
+    if(error) { alert('Could not remove exam: '+error.message); remove.disabled=false; return; }
+    $('examListMessage').textContent='Exam schedule and its questions removed.';
+    if(activeQuestionExamId===remove.dataset.deleteExam) {
+      activeQuestionExamId=null;
+      $('examQuestionContext').textContent='Select an exam to manage questions.';
+      $('examQuestionRows').innerHTML='<tr><td colspan="5" class="empty">No exam selected.</td></tr>';
+    }
+    await loadStaffExams(); return;
+  }
   if(manage) { await loadExamQuestions(manage.dataset.manageExam); return; }
   if(edit) {
     const exam=staffExams.find(x=>x.id===edit.dataset.editExam); if(!exam) return;
