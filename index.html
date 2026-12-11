@@ -1411,16 +1411,57 @@ function detectImportedQuestionType(text) {
 }
 function splitImportedQuestions(text) {
   const normalized=String(text||'').replace(/\r/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
-  const lines=normalized.split('\n');
-  const starts=[];
-  const re=/^\s*(?:(?:question\s*)?\d{1,3}\s*[.)、:]|Q\s*\d{1,3}\s*[.)、:]|[一二三四五六七八九十]+[、.)])\s*/i;
-  lines.forEach((line,i)=>{if(re.test(line.trim())) starts.push(i);});
-  if(!starts.length) return [];
+  const lines=normalized.split('\n'), starts=[];
+  const re=/^\s*(?:(?:question\s*)?(\d{1,3})\s*[.)、:]|Q\s*(\d{1,3})\s*[.)、:]|([一二三四五六七八九十]+)[、.)])\s*/i;
+  lines.forEach((line,i)=>{if(re.test(line.trim()))starts.push(i);});
+  if(!starts.length)return [];
   return starts.map((start,index)=>{
-    const end=index+1<starts.length?starts[index+1]:lines.length;
-    const chunk=lines.slice(start,end).join('\n').trim();
-    return chunk.replace(re,'').trim();
-  }).filter(x=>x.length>2);
+    const end=index+1<starts.length?starts[index+1]:lines.length, chunk=lines.slice(start,end).join('\n').trim(), match=chunk.match(re);
+    const number=match?(Number(match[1]||match[2])||null):null;
+    return {number,text:chunk.replace(re,'').trim(),originalPosition:index+1};
+  }).filter(q=>q.text.length>2);
+}
+function separateImportedAnswerKey(rawText) {
+  const lines=String(rawText||'').replace(/\r/g,'').split('\n');
+  const heading=/^\s*(?:answer\s*key|answers|correct\s*answers|answer\s*sheet|solutions?\s*key)\s*:?\s*(.*)$/i;
+  let start=-1, firstAnswer='';
+  for(let i=0;i<lines.length;i++){
+    const match=lines[i].match(heading);
+    if(match){start=i;firstAnswer=match[1]||'';break;}
+  }
+  if(start<0)return {questionText:lines.join('\n'),answerMap:new Map(),found:false};
+  const answerLines=[firstAnswer,...lines.slice(start+1)];
+  const answerMap=new Map();
+  answerLines.forEach(line=>{
+    const re=/(?:^|[,;\s])(?:Q\s*)?(\d{1,3})\s*[.)、:\-]\s*(True|False|[A-F])\b/gi;
+    let match;
+    while((match=re.exec(line))!==null)answerMap.set(Number(match[1]),match[2].toUpperCase());
+    const fullLine=line.match(/^\s*(?:Q\s*)?(\d{1,3})\s*[.)、:\-]\s*(.+?)\s*$/i);
+    if(fullLine&&!answerMap.has(Number(fullLine[1]))){
+      const value=fullLine[2].trim();
+      if(value.length>0&&value.length<300)answerMap.set(Number(fullLine[1]),value);
+    }
+  });
+  return {questionText:lines.slice(0,start).join('\n'),answerMap,found:true};
+}
+function matchImportedAnswer(question, answerMap) {
+  if(!question.number||!answerMap.has(question.number))return '';
+  const raw=String(answerMap.get(question.number)||'').trim();
+  if(question.type==='multiple_choice'){
+    const options=String(question.options||'').split('\n').map(x=>x.trim()).filter(Boolean);
+    const letter=raw.match(/^([A-F])(?:[.)])?$/i)?.[1]?.toUpperCase();
+    if(letter){
+      const found=options.find(option=>new RegExp('^'+letter+'[.)]\\s*','i').test(option));
+      return found||raw;
+    }
+    const found=options.find(option=>option.toLowerCase()===raw.toLowerCase()||option.replace(/^[A-F][.)]\\s*/i,'').toLowerCase()===raw.toLowerCase());
+    return found||raw;
+  }
+  if(question.type==='true_false'){
+    if(/^t(?:rue)?$/i.test(raw))return 'True';
+    if(/^f(?:alse)?$/i.test(raw))return 'False';
+  }
+  return raw;
 }
 async function extractQuestionPaperText(file) {
   const name=file.name.toLowerCase();
@@ -1454,7 +1495,7 @@ function renderImportedExamPaperReview() {
   const rows=importedExamPaperQuestions.map((q,i)=>{
     const types=[['multiple_choice','Multiple choice'],['true_false','True / False'],['matching','Matching'],['workout','Workout / Written']];
     return '<article data-import-question="'+i+'" style="border:1px solid #dbeafe;background:#fff;border-radius:10px;padding:12px;margin:10px 0">'+
-      '<div class="toolbar" style="justify-content:space-between"><b>Question '+(i+1)+' · Original position '+q.originalPosition+'</b><span class="hint">Review before saving</span></div>'+
+      '<div class="toolbar" style="justify-content:space-between"><b>Question '+(q.number||q.originalPosition)+' · Original position '+q.originalPosition+'</b><span class="hint">Review before saving</span></div>'+
       '<label>Question text</label><textarea data-import-text rows="3">'+esc(q.text)+'</textarea>'+
       '<div class="data-form"><div><label>Question type</label><select data-import-type>'+types.map(([v,l])=>'<option value="'+v+'" '+(q.type===v?'selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
       '<div><label>Points</label><input data-import-points type="number" min="0.01" max="100" step="0.01" value="1"></div></div>'+
@@ -1476,15 +1517,23 @@ $('extractExamPaper').addEventListener('click',async()=>{
   $('examPaperMessage').textContent='Reading the paper and identifying numbered questions...';
   try {
     const text=await extractQuestionPaperText(file);
-    const blocks=splitImportedQuestions(text);
+    const separated=separateImportedAnswerKey(text);
+    const blocks=splitImportedQuestions(separated.questionText);
     if(!blocks.length) throw new Error('No numbered questions were detected. Use a text-based file with numbered questions, or add questions manually.');
-    importedExamPaperQuestions=blocks.map((q,i)=>({text:q,type:detectImportedQuestionType(q),options:(q.match(/(?:^|\n)\s*(?:[A-Da-d][.)])\s*.+/gm)||[]).map(x=>x.trim()).join('\n'),answer:'',originalPosition:i+1}));
+    importedExamPaperQuestions=blocks.map(q=>{
+      const type=detectImportedQuestionType(q.text);
+      const options=(q.text.match(/(?:^|\n)\s*(?:[A-Fa-f][.)])\s*.+/gm)||[]).map(x=>x.trim()).join('\n');
+      const item={...q,type,options,answer:''};
+      item.answer=matchImportedAnswer(item,separated.answerMap);
+      return item;
+    });
+    const matchedAnswers=importedExamPaperQuestions.filter(q=>q.answer).length;
     if($('examImportOrder').value==='grouped') {
       const order={multiple_choice:1,true_false:2,matching:3,workout:4};
       importedExamPaperQuestions.sort((a,b)=>order[a.type]-order[b.type]||a.originalPosition-b.originalPosition);
     }
     renderImportedExamPaperReview();
-    $('examPaperMessage').textContent=blocks.length+' numbered question(s) extracted. Review and correct each type, options and answer key before saving.';
+    $('examPaperMessage').textContent=blocks.length+' numbered question(s) extracted. '+(separated.found?matchedAnswers+' answer(s) matched by question number.':'No clearly labelled Answer Key section found; answers need manual review.')+' Check every detected answer before saving.';
   } catch(error) { importedExamPaperQuestions=[]; renderImportedExamPaperReview(); $('examPaperMessage').textContent='Could not extract questions: '+error.message; }
   finally { button.disabled=false; button.textContent='Extract and organize'; }
 });
