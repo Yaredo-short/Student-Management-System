@@ -647,9 +647,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
     <p>Enter one, two, or all three module marks. The system saves each entered mark separately and calculates the weighted total only after all three modules are entered.</p><p class="hint">Weights: Module 1 = 55%, Module 2 = 34%, Module 3 = 11%.</p>
     <form id="marksForm" class="data-form">
       <div><label for="marksStudent">Student</label><select id="marksStudent" required></select></div>
-      <div><label for="module1">Module 1 mark /100</label><input id="module1" type="number" min="0" max="100" step="0.01"></div>
-      <div><label for="module2">Module 2 mark /100</label><input id="module2" type="number" min="0" max="100" step="0.01"></div>
-      <div><label for="module3">Module 3 mark /100</label><input id="module3" type="number" min="0" max="100" step="0.01"></div>
+      <div id="marksModuleInputs" style="display:contents"><div><label for="module1">Module 1 mark /100</label><input id="module1" type="number" min="0" max="100" step="0.01"></div><div><label for="module2">Module 2 mark /100</label><input id="module2" type="number" min="0" max="100" step="0.01"></div><div><label for="module3">Module 3 mark /100</label><input id="module3" type="number" min="0" max="100" step="0.01"></div></div>
       <div style="align-self:end"><button type="submit">Calculate and save</button></div>
     </form>
     <section style="margin:16px 0;background:#f8fbff;border:1px solid #dbeafe">
@@ -717,6 +715,7 @@ let students = [];
 let classes = [];
 let attendance = [];
 let marks = read('hl_marks');
+let cteModuleWeights = [];
 let currentRole = null;
 let currentProfile = null;
 let teacherAssignments = [];
@@ -821,6 +820,7 @@ async function loadClasses() {
     return;
   }
   classes = data || [];
+  await loadCteModuleWeights();
   if ($('scheduleClass')) $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">'+esc(classLabel(item))+'</option>').join('');
   if ($('publishMarksClass')) $('publishMarksClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">Grade '+item.grade+' · '+esc(item.section)+'</option>').join('');
   if (select) {
@@ -833,6 +833,12 @@ async function loadClasses() {
     });
   }
 }
+
+async function loadCteModuleWeights(){const {data,error}=await supabaseClient.from('cte_module_weights').select('grade,program,module_number,weight_percent').order('grade').order('program').order('module_number');if(error){console.error(error.message);cteModuleWeights=[];return;}cteModuleWeights=data||[];}
+function isDynamicCteClass(cls){return !!cls&&cls.program&&cls.program!=='General'&&!(Number(cls.grade)===11&&cls.program==='Web Design and Development'&&['B','C'].includes(cls.section));}
+function weightsForClass(cls){return isDynamicCteClass(cls)?cteModuleWeights.filter(w=>Number(w.grade)===Number(cls.grade)&&w.program===cls.program).sort((a,b)=>a.module_number-b.module_number):[];}
+function calculateCteTotal(values,weights){if(!weights.length||weights.some(w=>values[Number(w.module_number)-1]==null))return null;return weights.reduce((sum,w)=>sum+Number(values[Number(w.module_number)-1])*Number(w.weight_percent)/100,0);}
+function renderSingleModuleInputs(student){const host=$('marksModuleInputs');if(!host)return;const cls=classes.find(c=>c.id===student?.classId),weights=weightsForClass(cls),count=weights.length||3;host.innerHTML=Array.from({length:count},(_,i)=>'<div><label for="module'+(i+1)+'">Module '+(i+1)+' mark /100'+(weights[i]?' ('+Number(weights[i].weight_percent)+'%)':'')+'</label><input id="module'+(i+1)+'" type="number" min="0" max="100" step="0.01"></div>').join('');}
 
 /* Read student rows from Supabase and adapt them for the existing dashboard. */
 async function loadTeacherAssignments() {
@@ -889,6 +895,7 @@ async function loadStudents() {
       name: row.full_name,
       grade: cls ? 'Grade ' + cls.grade : 'Unassigned',
       section: cls ? cls.section : '—',
+      program: cls ? cls.program : 'General',
       classId: row.class_id,
       isActive: row.is_active !== false,
       deactivateOn: row.deactivate_on || null
@@ -912,22 +919,12 @@ async function loadAttendance() {
   }));
 }
 
-async function loadMarks() {
-  const { data, error } = await supabaseClient.from('student_marks')
-    .select('id, student_id, academic_year, semester, module1, module2, module3, weighted_total')
-    .order('academic_year').order('semester');
-  if (error) {
-    console.error('Marks loading error:', error.message);
-    $('marksResult').textContent = 'Could not load marks from database: ' + error.message;
-    marks = [];
-    return;
-  }
-  marks = (data || []).map((row) => {
-    const student = students.find((item) => item.dbId === row.student_id);
-    return { dbId: row.id, studentDbId: row.student_id, name: student ? student.name : 'Student record',
-      m1: row.module1 == null ? null : Number(row.module1), m2: row.module2 == null ? null : Number(row.module2), m3: row.module3 == null ? null : Number(row.module3),
-      total: row.weighted_total == null ? null : Number(row.weighted_total) };
-  });
+async function loadMarks(){
+ const [legacyRes,cteRes]=await Promise.all([supabaseClient.from('student_marks').select('id,student_id,academic_year,semester,module1,module2,module3,weighted_total').order('academic_year').order('semester'),supabaseClient.from('cte_module_marks').select('id,student_id,class_id,academic_year,semester,module_number,raw_mark').order('academic_year').order('semester')]);
+ if(legacyRes.error||cteRes.error){const e=legacyRes.error||cteRes.error;$('marksResult').textContent='Could not load marks: '+e.message;marks=[];return;}
+ const legacy=(legacyRes.data||[]).map(r=>{const st=students.find(x=>x.dbId===r.student_id);return {dbId:r.id,studentDbId:r.student_id,name:st?.name||'Student record',classId:st?.classId,academicYear:r.academic_year,semester:Number(r.semester),m1:r.module1==null?null:Number(r.module1),m2:r.module2==null?null:Number(r.module2),m3:r.module3==null?null:Number(r.module3),m4:null,total:r.weighted_total==null?null:Number(r.weighted_total),cte:false};});
+ const grouped=new Map();(cteRes.data||[]).forEach(r=>{const k=[r.student_id,r.class_id,r.academic_year,r.semester].join('|');if(!grouped.has(k))grouped.set(k,{dbId:r.id,studentDbId:r.student_id,classId:r.class_id,academicYear:r.academic_year,semester:Number(r.semester),m1:null,m2:null,m3:null,m4:null,cte:true});grouped.get(k)['m'+r.module_number]=Number(r.raw_mark);});
+ const cte=[...grouped.values()].map(r=>{const st=students.find(x=>x.dbId===r.studentDbId),cls=classes.find(x=>x.id===r.classId);r.name=st?.name||'Student record';r.total=calculateCteTotal([r.m1,r.m2,r.m3,r.m4],weightsForClass(cls));return r;});marks=[...legacy,...cte];
 }
 
 function markScheduleForClass(classId, year='2019 E.C.', semester=1) {
@@ -1066,29 +1063,12 @@ $('submitFinalMarks').addEventListener('click',async()=>{
   renderBulkMarks();
 });
 
-function renderBulkMarks() {
-  const classId = $('bulkMarksClass').value;
-  if (!classId) {
-    $('bulkMarksRows').innerHTML = '<tr><td colspan="5" class="empty">Select a class to load students.</td></tr>';
-    return;
-  }
-  const classStudents = students.filter(student => student.classId === classId)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  if (!classStudents.length) {
-    $('bulkMarksRows').innerHTML = '<tr><td colspan="5" class="empty">No students are available in this class.</td></tr>';
-    return;
-  }
-  $('bulkMarksRows').innerHTML = classStudents.map(student => {
-    const record = marks.find(item => item.studentDbId === student.dbId);
-    const values = [record?.m1, record?.m2, record?.m3];
-    return '<tr data-bulk-student="' + esc(student.dbId) + '"><td>' + esc(student.id) +
-      '</td><td>' + esc(student.name) + '</td>' + values.map((value, index) =>
-        '<td><input aria-label="' + esc(student.name) + ' Module ' + (index + 1) +
-        '" data-bulk-module="' + (index + 1) + '" type="number" min="0" max="100" step="0.01" placeholder="' +
-        (value == null ? 'Enter mark' : Number(value).toFixed(2)) + '" value="' +
-        (value == null ? '' : Number(value)) + '" style="min-width:105px;margin:0"></td>'
-      ).join('') + '</tr>';
-  }).join('');
+function renderBulkMarks(){
+ const id=$('bulkMarksClass').value,cls=classes.find(c=>c.id===id),weights=weightsForClass(cls),count=weights.length||3,head=$('bulkMarksRows').closest('table').querySelector('thead tr');
+ head.innerHTML='<th>Student ID</th><th>Student name</th>'+Array.from({length:count},(_,i)=>'<th>Module '+(i+1)+(weights[i]?' ('+Number(weights[i].weight_percent)+'%)':'')+' /100</th>').join('')+'<th>Weighted total</th>';
+ if(!id){$('bulkMarksRows').innerHTML='<tr><td colspan="'+(count+3)+'" class="empty">Select a class to load students.</td></tr>';return;}
+ const list=students.filter(s=>s.classId===id).sort((x,y)=>x.name.localeCompare(y.name));if(!list.length){$('bulkMarksRows').innerHTML='<tr><td colspan="'+(count+3)+'" class="empty">No students are available in this class.</td></tr>';return;}
+ $('bulkMarksRows').innerHTML=list.map(st=>{const rec=marks.find(m=>m.studentDbId===st.dbId&&m.classId===id)||marks.find(m=>m.studentDbId===st.dbId&&!m.cte),vals=Array.from({length:count},(_,i)=>rec?.['m'+(i+1)]??null),total=weights.length?calculateCteTotal(vals,weights):(rec?.total??(vals.slice(0,3).every(v=>v!=null)?vals[0]*.55+vals[1]*.34+vals[2]*.11:null));return '<tr data-bulk-student="'+esc(st.dbId)+'"><td>'+esc(st.id)+'</td><td>'+esc(st.name)+'</td>'+vals.map((v,i)=>'<td><input aria-label="'+esc(st.name)+' Module '+(i+1)+'" data-bulk-module="'+(i+1)+'" type="number" min="0" max="100" step="0.01" value="'+(v==null?'':v)+'" placeholder="'+(v==null?'Enter mark':Number(v).toFixed(2))+'" style="min-width:105px;margin:0"></td>').join('')+'<td>'+(total==null?'Pending':total.toFixed(2))+'</td></tr>';}).join('');
 }
 
 function getSelectedClassMarks() {
@@ -2073,29 +2053,17 @@ $('marksForm').addEventListener('submit', async (event) => {
   if (!student) return alert('Register a student first.');
   const schedule=markScheduleForClass(student.classId);
   if(currentRole!=='admin' && schedule && (schedule.manually_locked || schedule.final_submitted_at || (schedule.opens_at && Date.now()<new Date(schedule.opens_at).getTime()) || (schedule.closes_at && Date.now()>=new Date(schedule.closes_at).getTime()))) return alert('Mark entry is locked for this class. Contact the administrator.');
-  const entered = ['module1','module2','module3'].map((id) => $(id).value.trim() === '' ? null : Number($(id).value));
+  const cls=classes.find(c=>c.id===student.classId),weights=weightsForClass(cls),moduleCount=weights.length||3;
+  const entered=Array.from({length:moduleCount},(_,i)=>$('module'+(i+1))?.value.trim()||'').map(v=>v===''?null:Number(v));
   if (entered.every((value) => value === null)) return alert('Enter at least one module mark.');
   if (entered.some((value) => value !== null && (!Number.isFinite(value) || value < 0 || value > 100))) return alert('Each entered mark must be between 0 and 100.');
   const button = $('marksForm').querySelector('button[type="submit"]');
   button.disabled = true; button.textContent = 'Saving...';
   try {
-    const { data: existing, error: existingError } = await supabaseClient.from('student_marks')
-      .select('module1,module2,module3').eq('student_id', student.dbId)
-      .eq('academic_year', '2019 E.C.').eq('semester', 1).maybeSingle();
-    if (existingError) throw existingError;
-    const combined = entered.map((value, index) => value === null ? (existing ? existing['module' + (index + 1)] : null) : value);
-    const { error } = await supabaseClient.from('student_marks').upsert({
-      student_id: student.dbId, academic_year: '2019 E.C.', semester: 1,
-      module1: combined[0], module2: combined[1], module3: combined[2],
-      entered_by: currentProfile.id, updated_at: new Date().toISOString()
-    }, { onConflict: 'student_id,academic_year,semester' });
-    if (error) throw error;
-    await loadMarks();
-    const savedRecord = marks.find((item) => item.studentDbId === student.dbId);
-    $('marksResult').textContent = savedRecord && savedRecord.total != null
-      ? 'Marks saved. All three modules are complete. Weighted total: ' + savedRecord.total.toFixed(2) + ' / 100'
-      : 'Module mark saved. The weighted total will appear after all three module marks are entered.';
-    render();
+    if(weights.length){const {data:old,error:readErr}=await supabaseClient.from('cte_module_marks').select('module_number,raw_mark').eq('student_id',student.dbId).eq('class_id',student.classId).eq('academic_year','2019 E.C.').eq('semester',1);if(readErr)throw readErr;const merged=entered.map((v,i)=>v===null?((old||[]).find(x=>Number(x.module_number)===i+1)?.raw_mark??null):v);const payload=merged.map((v,i)=>v===null?null:{student_id:student.dbId,class_id:student.classId,academic_year:'2019 E.C.',semester:1,module_number:i+1,raw_mark:v,entered_by:currentProfile.id,updated_at:new Date().toISOString()}).filter(Boolean);const {error}=await supabaseClient.from('cte_module_marks').upsert(payload,{onConflict:'student_id,class_id,academic_year,semester,module_number'});if(error)throw error;}
+    else{const {data:old,error:readErr}=await supabaseClient.from('student_marks').select('module1,module2,module3').eq('student_id',student.dbId).eq('academic_year','2019 E.C.').eq('semester',1).maybeSingle();if(readErr)throw readErr;const merged=entered.map((v,i)=>v===null?(old?old['module'+(i+1)]:null):v);const {error}=await supabaseClient.from('student_marks').upsert({student_id:student.dbId,academic_year:'2019 E.C.',semester:1,module1:merged[0],module2:merged[1],module3:merged[2],entered_by:currentProfile.id,updated_at:new Date().toISOString()},{onConflict:'student_id,academic_year,semester'});if(error)throw error;}
+    await loadMarks();const savedRecord=marks.find(m=>m.studentDbId===student.dbId&&m.classId===student.classId)||marks.find(m=>m.studentDbId===student.dbId);
+    $('marksResult').textContent=savedRecord&&savedRecord.total!=null?'Marks saved. All configured modules are complete. Weighted total: '+savedRecord.total.toFixed(2)+' / 100':'Module mark saved. Total appears after all configured modules are entered.';render();
   } catch (error) {
     console.error('Saving marks failed:', error.message);
     $('marksResult').textContent = 'Could not save marks: ' + error.message;
@@ -2104,7 +2072,7 @@ $('marksForm').addEventListener('submit', async (event) => {
   }
 });
 
-$('marksStudent').addEventListener('change', updateMarkEntryControls);
+$('marksStudent').addEventListener('change',()=>{renderSingleModuleInputs(students.find(s=>s.id===$('marksStudent').value));updateMarkEntryControls();});
 $('bulkMarksClass').addEventListener('change', () => {
   $('bulkMarksMessage').textContent = '';
   renderBulkMarks();
@@ -2133,26 +2101,17 @@ $('saveBulkMarks').addEventListener('click', async () => {
     const studentDbId = row.dataset.bulkStudent;
     const student = students.find(item => item.dbId === studentDbId);
     if (!student || student.classId !== classId) continue;
-    const existing = marks.find(item => item.studentDbId === studentDbId);
-    const inputs = [1, 2, 3].map(module => row.querySelector('[data-bulk-module="' + module + '"]'));
-    const entered = inputs.map(input => input.value.trim() === '' ? null : Number(input.value));
+    const cls=classes.find(c=>c.id===classId),weights=weightsForClass(cls),count=weights.length||3;
+    const existing=marks.find(m=>m.studentDbId===studentDbId&&m.classId===classId)||marks.find(m=>m.studentDbId===studentDbId&&!m.cte);
+    const entered=Array.from({length:count},(_,i)=>row.querySelector('[data-bulk-module="'+(i+1)+'"]')?.value.trim()||'').map(v=>v===''?null:Number(v));
     if (entered.every(value => value === null)) continue;
     if (entered.some(value => value !== null && (!Number.isFinite(value) || value < 0 || value > 100))) {
       $('bulkMarksMessage').textContent = 'Every entered mark must be between 0 and 100. Check ' + student.name + '.';
       return;
     }
-    const combined = entered.map((value, index) => value === null
-      ? (existing ? existing['m' + (index + 1)] : null) : value);
-    updates.push({
-      student_id: studentDbId,
-      academic_year: '2019 E.C.',
-      semester: 1,
-      module1: combined[0],
-      module2: combined[1],
-      module3: combined[2],
-      entered_by: currentProfile.id,
-      updated_at: new Date().toISOString()
-    });
+    const combined=entered.map((v,i)=>v===null?(existing?existing['m'+(i+1)]:null):v);
+    if(weights.length)combined.forEach((v,i)=>{if(v!==null)updates.push({student_id:studentDbId,class_id:classId,academic_year:'2019 E.C.',semester:1,module_number:i+1,raw_mark:v,entered_by:currentProfile.id,updated_at:new Date().toISOString()});});
+    else updates.push({student_id:studentDbId,academic_year:'2019 E.C.',semester:1,module1:combined[0],module2:combined[1],module3:combined[2],entered_by:currentProfile.id,updated_at:new Date().toISOString()});
   }
   if (!updates.length) {
     $('bulkMarksMessage').textContent = 'Enter at least one mark before saving.';
@@ -2163,10 +2122,9 @@ $('saveBulkMarks').addEventListener('click', async () => {
   button.textContent = 'Saving...';
   $('bulkMarksMessage').textContent = 'Saving ' + updates.length + ' student record(s)...';
   try {
-    const { error } = await supabaseClient.from('student_marks').upsert(updates, {
-      onConflict: 'student_id,academic_year,semester'
-    });
-    if (error) throw error;
+    const cls=classes.find(c=>c.id===classId),weights=weightsForClass(cls);
+    const {error}=weights.length?await supabaseClient.from('cte_module_marks').upsert(updates,{onConflict:'student_id,class_id,academic_year,semester,module_number'}):await supabaseClient.from('student_marks').upsert(updates,{onConflict:'student_id,academic_year,semester'});
+    if(error)throw error;
     await loadMarks();
     render();
     $('bulkMarksMessage').textContent = 'Successfully saved marks for ' + updates.length + ' student(s) to Supabase.';
