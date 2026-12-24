@@ -805,13 +805,15 @@ async function loadProfile(session) {
   return true;
 }
 
-/* Load the existing class rows. This does not create or modify classes. */
+function classLabel(item) { return 'Grade ' + item.grade + ' · ' + (item.program && item.program !== 'General' ? item.program + ' · ' : '') + item.section + ' (' + item.academic_year + ')'; }
+
+/* Load class rows with CTE program labels. */
 async function loadClasses() {
   const select = $('classId');
   if (select) select.innerHTML = '<option value="">Loading classes...</option>';
   const { data, error } = await supabaseClient.from('classes')
-    .select('id, grade, section, academic_year')
-    .order('grade').order('section');
+    .select('id, grade, section, academic_year, program')
+    .order('grade').order('program').order('section');
   if (error) {
     console.error('Class loading error:', error.message);
     if (select) select.innerHTML = '<option value="">Could not load classes</option>';
@@ -819,14 +821,14 @@ async function loadClasses() {
     return;
   }
   classes = data || [];
-  if ($('scheduleClass')) $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">Grade '+item.grade+' · '+esc(item.section)+'</option>').join('');
+  if ($('scheduleClass')) $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">'+esc(classLabel(item))+'</option>').join('');
   if ($('publishMarksClass')) $('publishMarksClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">Grade '+item.grade+' · '+esc(item.section)+'</option>').join('');
   if (select) {
     select.innerHTML = '<option value="">Select class</option>';
     classes.forEach((item) => {
       const option = document.createElement('option');
       option.value = item.id;
-      option.textContent = `Grade ${item.grade} - ${item.section} (${item.academic_year})`;
+      option.textContent = classLabel(item);
       select.appendChild(option);
     });
   }
@@ -1183,7 +1185,7 @@ function render() {
   );
   const previousClassFilter = $('studentClassFilter').value;
   $('studentClassFilter').innerHTML = '<option value="">All classes</option>' +
-    classes.map(cls => '<option value="' + esc(cls.id) + '">Grade ' + esc(cls.grade) + ' · ' + esc(cls.section) + '</option>').join('');
+    classes.map(cls => '<option value="' + esc(cls.id) + '">' + esc(classLabel(cls)) + '</option>').join('');
   $('studentClassFilter').value = classes.some(cls => cls.id === previousClassFilter) ? previousClassFilter : '';
   $('studentRows').innerHTML = visibleStudents.length
     ? visibleStudents.map((student) => {
@@ -1204,8 +1206,7 @@ function render() {
   $('marksStudent').innerHTML = options || '<option value="">No students available</option>';
   const selectedBulkClass = $('bulkMarksClass').value;
   $('bulkMarksClass').innerHTML = '<option value="">Select a class</option>' +
-    classes.map(cls => '<option value="' + esc(cls.id) + '">Grade ' + esc(cls.grade) + ' · ' +
-      esc(cls.section) + ' (' + esc(cls.academic_year) + ')</option>').join('');
+    classes.map(cls => '<option value="' + esc(cls.id) + '">' + esc(classLabel(cls)) + '</option>').join('');
   $('bulkMarksClass').value = selectedBulkClass;
   renderBulkMarks();
   $('attendanceRows').innerHTML = attendance.length
