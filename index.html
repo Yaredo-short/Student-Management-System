@@ -822,7 +822,7 @@ async function loadClasses() {
   classes = data || [];
   await loadCteModuleWeights();
   if ($('scheduleClass')) $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">'+esc(classLabel(item))+'</option>').join('');
-  if ($('publishMarksClass')) $('publishMarksClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">Grade '+item.grade+' · '+esc(item.section)+'</option>').join('');
+  if ($('publishMarksClass')) $('publishMarksClass').innerHTML = '<option value="">Select class</option>' + classes.map(item => '<option value="'+esc(item.id)+'">'+esc(classLabel(item))+'</option>').join('');
   if (select) {
     select.innerHTML = '<option value="">Select class</option>';
     classes.forEach((item) => {
@@ -861,7 +861,7 @@ async function loadTeacherAssignments() {
     $('assignmentTeacher').innerHTML = '<option value="">Select teacher</option>' +
       teacherProfiles.map(p => '<option value="' + esc(p.id) + '">' + esc(p.full_name || 'Teacher') + '</option>').join('');
     $('assignmentClass').innerHTML = '<option value="">Select class</option>' +
-      classes.map(c => '<option value="' + esc(c.id) + '">Grade ' + c.grade + ' · ' + esc(c.section) + ' (' + esc(c.academic_year) + ')</option>').join('');
+      classes.map(c => '<option value="' + esc(c.id) + '">' + esc(classLabel(c)) + '</option>').join('');
     renderTeacherAssignments();
   }
 }
@@ -871,7 +871,7 @@ function renderTeacherAssignments() {
     const teacher = teacherProfiles.find(p => p.id === a.teacher_id);
     const cls = classes.find(c => c.id === a.class_id);
     if (!teacher || !cls) return '';
-    return '<tr><td>' + esc(teacher.full_name) + '</td><td>Grade ' + cls.grade + ' · ' + esc(cls.section) + '</td><td><button class="danger" type="button" data-remove-assignment="' + esc(a.id) + '">Remove</button></td></tr>';
+    return '<tr><td>' + esc(teacher.full_name) + '</td><td>' + esc(classLabel(cls)) + '</td><td><button class="danger" type="button" data-remove-assignment="' + esc(a.id) + '">Remove</button></td></tr>';
   }).filter(Boolean);
   $('teacherAssignmentRows').innerHTML = rows.length ? rows.join('') :
     '<tr><td colspan="3" class="empty">No teacher classes assigned yet.</td></tr>';
@@ -2426,7 +2426,7 @@ function renderStudentReportCard() {
   const cteCount=cte.reduce((n,m)=>Math.max(n,Number(m.module_count||0),(m.modules||[]).length),0);
   const head=$('reportMarksRows').closest('table').querySelector('thead tr');
   head.innerHTML='<th>Year</th><th>Semester</th>'+(legacy.length?'<th>Module 1</th><th>Module 2</th><th>Module 3</th>':'')+Array.from({length:cteCount},(_,i)=>'<th>Module '+(i+1)+'</th>').join('')+'<th>Weighted total</th><th>Performance</th>';
-  const rows=[...legacy.map(m=>'<tr><td>'+esc(m.academic_year)+'</td><td>'+esc(m.semester)+'</td><td>'+fmtMark(m.module1)+'</td><td>'+fmtMark(m.module2)+'</td><td>'+fmtMark(m.module3)+'</td><td><b>'+(m.weighted_total==null?'Pending':Number(m.weighted_total).toFixed(2)+' / 100')+'</b></td><td>'+performanceLabel(m.weighted_total)+'</td></tr>'),...cte.map(m=>'<tr><td>'+esc(m.academic_year)+'</td><td>'+esc(m.semester)+'</td>'+(m.modules||[]).map(x=>'<td>'+fmtMark(x.raw_mark)+' ('+Number(x.weight_percent)+'%)</td>').join('')+'<td><b>'+(m.weighted_total==null?'Pending':Number(m.weighted_total).toFixed(2)+' / 100')+'</b></td><td>'+performanceLabel(m.weighted_total)+'</td></tr>')];
+  const rows=[...legacy.map(m=>'<tr><td>'+esc(m.academic_year)+'</td><td>'+esc(m.semester)+'</td><td>'+fmtMark(m.module1)+'</td><td>'+fmtMark(m.module2)+'</td><td>'+fmtMark(m.module3)+'</td><td><b>'+(m.weighted_total==null?'Pending':Number(m.weighted_total).toFixed(2)+' / 100')+'</b></td><td>'+performanceLabel(m.weighted_total)+'</td></tr>'),...cte.map(m=>'<tr><td>'+esc(m.academic_year)+'</td><td>'+esc(m.semester)+'</td>'+Array.from({length:Number(m.module_count||0)},(_,i)=>(m.modules||[]).find(x=>Number(x.module_number)===i+1)).map(x=>'<td>'+fmtMark(x?.raw_mark)+(x?' ('+Number(x.weight_percent)+'%)':'')+'</td>').join('')+'<td><b>'+(m.weighted_total==null?'Pending':Number(m.weighted_total).toFixed(2)+' / 100')+'</b></td><td>'+performanceLabel(m.weighted_total)+'</td></tr>')];
   $('reportMarksRows').innerHTML=rows.join('')||'<tr><td colspan="7" class="empty">No marks have been published yet.</td></tr>';
   $('studentReportCard').querySelector('.report-note').textContent='Weighted total is calculated using the module weights configured for your programme. A total is shown only when every required module mark has been entered. Performance guide: 80–100 Excellent · 60–79.99 Good · 50–59.99 Satisfactory · Below 50 Needs improvement.';
 }
@@ -2583,7 +2583,7 @@ $('markParentNotificationsRead')?.addEventListener('click',async()=>{
 function renderStudentPortalMarks(marksData){
  const rows=Array.isArray(marksData)?marksData:[],legacy=rows.filter(m=>m.mark_type!=='cte'),cte=rows.filter(m=>m.mark_type==='cte');
  const legacyRows=legacy.map(m=>'<tr><td>'+esc(m.academic_year)+'</td><td>'+esc(m.semester)+'</td><td>'+fmtMark(m.module1)+'</td><td>'+fmtMark(m.module2)+'</td><td>'+fmtMark(m.module3)+'</td><td><b>'+(m.weighted_total==null?'Pending':Number(m.weighted_total).toFixed(2))+'</b></td></tr>').join('');
- const cteRows=cte.map(m=>'<tr><td>'+esc(m.academic_year)+'</td><td>'+esc(m.semester)+'</td>'+(m.modules||[]).map(x=>'<td>'+fmtMark(x.raw_mark)+'</td>').join('')+'<td><b>'+(m.weighted_total==null?'Pending ('+(m.modules||[]).length+'/'+(m.modules||[]).length+')':Number(m.weighted_total).toFixed(2))+'</b></td></tr>').join('');
+ const cteRows=cte.map(m=>'<tr><td>'+esc(m.academic_year)+'</td><td>'+esc(m.semester)+'</td>'+Array.from({length:Number(m.module_count||0)},(_,i)=>(m.modules||[]).find(x=>Number(x.module_number)===i+1)).map(x=>'<td>'+fmtMark(x?.raw_mark)+'</td>').join('')+'<td><b>'+(m.weighted_total==null?'Pending ('+(m.modules||[]).length+'/'+(m.modules||[]).length+')':Number(m.weighted_total).toFixed(2))+'</b></td></tr>').join('');
  const cteCount=cte.reduce((n,m)=>Math.max(n,Number(m.module_count||0),(m.modules||[]).length),0),headers=cteCount?Array.from({length:cteCount},(_,i)=>'<th>Module '+(i+1)+'</th>').join(''):'';
  const tableHead=$('portalMarksRows').closest('table').querySelector('thead tr');
  tableHead.innerHTML='<th>Academic year</th><th>Semester</th><th colspan="'+(legacy.length?3:0)+'" style="display:none"></th>'+ (legacy.length?'<th>Module 1</th><th>Module 2</th><th>Module 3</th>':'')+headers+'<th>Weighted total /100</th>';
