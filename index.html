@@ -608,12 +608,12 @@ th,td{overflow-wrap:anywhere}
     <option value="staff">Staff</option><option value="student">Student</option><option value="parent">Parent</option>
   </select>
   <section id="staffLoginSection" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
-    <h3 style="margin:0 0 8px;color:#12356b">Admin / Teacher Login</h3>
-    <p class="hint">Sign in with your registered staff email and password.</p>
+    <h3 id="staffLoginHeading" style="margin:0 0 8px;color:#12356b">Staff Login</h3>
+    <p id="staffLoginHint" class="hint">Sign in with your registered account email and password.</p>
     <form id="loginForm">
       <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required>
       <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
-      <button id="loginButton" type="submit">Admin / Teacher Login</button><p id="loginMessage" aria-live="polite"></p><button id="staffForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button>
+      <button id="loginButton" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p><button id="staffForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button>
     </form>
   </section>
   <section id="studentLoginSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
@@ -1197,6 +1197,15 @@ function showLogin(message = '') {
   $('loginPageTitle').textContent = home ? 'Hidase Lideta Secondary School' : ({admin:'Admin Login',teacher:'Teacher Login',vice_director:'Vice Director Login',student:'Student Login',parent:'Parent Login'}[activeLoginPage]);
   $('loginPageSubtitle').textContent = home ? 'Choose your secure portal to continue.' : 'Secure sign-in to your school account.';
   $('loginRole').value = ['student','parent'].includes(activeLoginPage) ? activeLoginPage : 'staff';
+  const staffPortalLabels = {
+    admin: { heading: 'Admin Login', hint: 'Sign in with your administrator email and password.', button: 'Admin Login' },
+    teacher: { heading: 'Teacher Login', hint: 'Sign in with your teacher email and password.', button: 'Teacher Login' },
+    vice_director: { heading: 'Vice Director Login', hint: 'Sign in with your vice director email and password.', button: 'Vice Director Login' }
+  };
+  const staffLabels = staffPortalLabels[activeLoginPage] || { heading: 'Staff Login', hint: 'Sign in with your registered staff email and password.', button: 'Login' };
+  $('staffLoginHeading').textContent = staffLabels.heading;
+  $('staffLoginHint').textContent = staffLabels.hint;
+  $('loginButton').textContent = staffLabels.button;
   const isStudent = activeLoginPage === 'student';
   const isParent = activeLoginPage === 'parent';
   $('staffLoginSection').classList.toggle('hidden', home || isStudent || isParent);
