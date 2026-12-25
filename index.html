@@ -916,6 +916,7 @@ async function showDashboard(profile) {
   else { $('staffAvatar').removeAttribute('src'); $('staffAvatar').classList.add('hidden'); $('staffAvatarFallback').classList.remove('hidden'); }
   $('welcomeText').textContent = 'Welcome, ' + (profile.full_name || 'Staff member');
   const isAdmin = currentRole === 'admin';
+  const isTeacher = currentRole === 'teacher';
   $('adminStudentTools').classList.toggle('hidden', !isAdmin);
   $('assignmentTab').classList.toggle('hidden', !isAdmin);
   $('accountManagementTab').classList.toggle('hidden', !isAdmin);
@@ -924,6 +925,15 @@ async function showDashboard(profile) {
   $('parentNotificationsTab').classList.toggle('hidden', !isAdmin);
   $('schoolAnnouncementsTab').classList.toggle('hidden', !isAdmin);
   $('examManagementTab').classList.toggle('hidden', !['admin','teacher'].includes(currentRole));
+  // Admin-only panels must never be reachable from a teacher session.
+  ['parentNotificationsAdmin','schoolAnnouncementsAdmin','assignments','accounts','schedules','activityLog'].forEach(id => {
+    const panel = $(id);
+    if (panel) panel.classList.toggle('hidden', !isAdmin);
+  });
+  // School-wide performance totals are reserved for Admin; teachers use their class workspace.
+  document.querySelectorAll('#appMain > .dashboard-hero, #appMain > .stats').forEach(el => {
+    el.classList.toggle('hidden', !isAdmin && !isViceDirector);
+  });
   const isViceDirector = currentRole === 'vice_director';
   document.querySelectorAll('nav.tabs button').forEach(button => { if (button.id !== 'examAnalysisTab') button.classList.toggle('hidden', isViceDirector); });
   $('examAnalysisTab').classList.toggle('hidden', false);
@@ -931,7 +941,7 @@ async function showDashboard(profile) {
   $('staffSchoolAnnouncements').classList.toggle('hidden', isViceDirector);
   document.querySelectorAll('#appMain > .dashboard-hero, #appMain > .stats').forEach(el => el.classList.toggle('hidden', isViceDirector));
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
-  $('dashboardTitle').textContent = isViceDirector ? 'CTE Results & Grade-Level Analysis' : (isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard');
+  $('dashboardTitle').textContent = isViceDirector ? 'CTE Results & Grade-Level Analysis' : (isAdmin ? 'Admin Performance Dashboard' : 'Teacher Workspace');
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
   if (isViceDirector) { document.querySelectorAll('#appMain > section.panel').forEach(panel => panel.classList.toggle('hidden', panel.id !== 'examAnalysis')); document.querySelector('[data-tab="examAnalysis"]')?.click(); }
