@@ -396,6 +396,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
     <button data-tab="students" type="button">Students</button>
     <button data-tab="attendance" type="button">Attendance</button>
     <button data-tab="marks" type="button">Marks</button>
+    <button id="examAnalysisTab" data-tab="examAnalysis" type="button">Exam Analysis</button>
     <button id="assignmentTab" data-tab="assignments" type="button" class="hidden">Teacher assignments</button>
     <button id="accountManagementTab" data-tab="accounts" type="button" class="hidden">Account & Passwords</button>
     <button id="scheduleTab" data-tab="schedules" type="button" class="hidden">Schedules & Locks</button>
@@ -666,6 +667,36 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
     </section>
     <p id="marksResult" aria-live="polite"></p><p class="hint">Modules 4–7 and second-semester weighting are not configured in this version.</p>
     <div style="overflow-x:auto"><table><thead><tr><th>Student</th><th>M1</th><th>M2</th><th>M3</th><th>Weighted total /100</th><th>Action</th></tr></thead><tbody id="marksRows"></tbody></table></div>
+  </section>
+
+  <section id="examAnalysis" class="panel">
+    <h2>Examination Result Analysis</h2>
+    <p class="hint">Live analysis from saved Supabase marks. Incomplete results remain pending and are not treated as zero.</p>
+    <div class="data-form">
+      <div><label for="analysisClass">Class / Subject</label><select id="analysisClass"><option value="">All classes</option></select></div>
+      <div><label for="analysisYear">Academic year</label><select id="analysisYear"><option value="">All years</option></select></div>
+      <div><label for="analysisSemester">Semester</label><select id="analysisSemester"><option value="">All semesters</option></select></div>
+      <div style="align-self:end"><button id="refreshExamAnalysis" type="button">Refresh analysis</button></div>
+    </div>
+    <div class="stats performance-stats" id="analysisStats">
+      <div class="card stat"><span class="stat-label">Registered</span><strong id="analysisRegistered">0</strong><small id="analysisGenderRegistered">Male 0 · Female 0 · Not recorded 0</small></div>
+      <div class="card stat"><span class="stat-label">Appeared (any mark)</span><strong id="analysisAppeared">0</strong><small id="analysisGenderAppeared">Male 0 · Female 0</small></div>
+      <div class="card stat"><span class="stat-label">Complete results</span><strong id="analysisComplete">0</strong><small id="analysisPending">Pending 0</small></div>
+      <div class="card stat"><span class="stat-label">Class average</span><strong id="analysisAverage">—</strong><small>Completed weighted totals only</small></div>
+    </div>
+    <div class="stats performance-stats">
+      <div class="card stat"><span class="stat-label">49% or below</span><strong id="analysisLow">0</strong></div>
+      <div class="card stat"><span class="stat-label">50%–74%</span><strong id="analysisMiddle">0</strong></div>
+      <div class="card stat"><span class="stat-label">75% or above</span><strong id="analysisHigh">0</strong></div>
+      <div class="card stat"><span class="stat-label">Above 50%</span><strong id="analysisAbove50">0</strong><small id="analysisAbove50Pct">0%</small></div>
+    </div>
+    <div class="toolbar" style="margin:14px 0;flex-wrap:wrap">
+      <button id="analysisExportCsv" type="button">Export Excel-compatible CSV</button>
+      <button id="analysisExportPdf" type="button" style="background:#b42318">Export PDF</button>
+      <span id="analysisMessage" class="hint" aria-live="polite"></span>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>Student ID</th><th>Name</th><th>Sex</th><th>Class</th><th>Result /100</th><th>Status</th></tr></thead><tbody id="analysisRows"><tr><td colspan="7" class="empty">Choose filters or refresh.</td></tr></tbody></table></div>
+    <div class="report-signatures"><div><span></span><strong>Subject Teacher</strong><small>Signature / Date</small></div><div><span></span><strong>Department Head</strong><small>Signature / Date</small></div><div><span></span><strong>Vice Director</strong><small>Signature / Date</small></div></div>
   </section>
 
   <section id="assignments" class="panel">
@@ -1244,6 +1275,69 @@ document.querySelectorAll('[data-tab]').forEach((button) => {
     document.querySelectorAll('.panel').forEach((panel) => panel.classList.toggle('show', panel.id === button.dataset.tab));
   });
 });
+
+
+function initExamAnalysisFilters(){
+ const classSelect=$('analysisClass'),yearSelect=$('analysisYear'),semesterSelect=$('analysisSemester');
+ if(!classSelect||!yearSelect||!semesterSelect)return;
+ classSelect.innerHTML='<option value="">All classes / subjects</option>'+classes.map(cls=>'<option value="'+esc(cls.id)+'">'+esc(classLabel(cls))+'</option>').join('');
+ const years=[...new Set(marks.map(m=>m.academicYear).filter(Boolean))].sort();
+ const semesters=[...new Set(marks.map(m=>Number(m.semester)).filter(Number.isFinite))].sort((a,b)=>a-b);
+ yearSelect.innerHTML='<option value="">All years</option>'+years.map(y=>'<option value="'+esc(y)+'">'+esc(y)+'</option>').join('');
+ semesterSelect.innerHTML='<option value="">All semesters</option>'+semesters.map(s=>'<option value="'+s+'">Semester '+s+'</option>').join('');
+}
+function buildExamAnalysis(){
+ if(!['admin','teacher'].includes(currentRole))return null;
+ const classId=$('analysisClass').value,year=$('analysisYear').value,semester=$('analysisSemester').value;
+ const scope=students.filter(s=>(!classId||s.classId===classId));
+ const selectedMarks=marks.filter(m=>(!classId||m.classId===classId)&&(!year||m.academicYear===year)&&(!semester||Number(m.semester)===Number(semester)));
+ const markFor=(st)=>selectedMarks.filter(m=>m.studentDbId===st.dbId).sort((a,b)=>(b.academicYear||'').localeCompare(a.academicYear||'')||Number(b.semester)-Number(a.semester))[0]||null;
+ const rows=scope.map(st=>{
+   const rec=markFor(st),cls=classes.find(c=>c.id===st.classId),weights=weightsForClass(cls),count=weights.length||3;
+   const vals=Array.from({length:count},(_,i)=>rec?.['m'+(i+1)]??null);
+   const any=vals.some(v=>v!==null),complete=!!rec&&vals.every(v=>v!==null)&&rec.total!==null&&Number.isFinite(Number(rec.total));
+   return {id:st.id,name:st.name,sex:st.sex||'',className:cls?classLabel(cls):'Unassigned',total:complete?Number(rec.total):null,appeared:any,complete,status:complete?'Complete':any?'Pending':'Not appeared'};
+ }).sort((a,b)=>a.name.localeCompare(b.name));
+ const appeared=rows.filter(r=>r.appeared),complete=rows.filter(r=>r.complete),totals=complete.map(r=>r.total);
+ const countSex=list=>({male:list.filter(r=>r.sex==='M').length,female:list.filter(r=>r.sex==='F').length,unknown:list.filter(r=>!['M','F'].includes(r.sex)).length});
+ return {rows,registered:rows.length,appeared:appeared.length,complete:complete.length,pending:rows.filter(r=>r.appeared&&!r.complete).length,registeredSex:countSex(rows),appearedSex:countSex(appeared),average:totals.length?totals.reduce((a,b)=>a+b,0)/totals.length:null,low:complete.filter(r=>r.total<=49).length,middle:complete.filter(r=>r.total>=50&&r.total<75).length,high:complete.filter(r=>r.total>=75).length,above50:complete.filter(r=>r.total>50).length};
+}
+function renderExamAnalysis(){
+ initExamAnalysisFilters();
+ const data=buildExamAnalysis();if(!data)return;
+ const set=(id,value)=>$(id).textContent=value;
+ const pct=n=>data.complete?(n/data.complete*100).toFixed(1)+'%':'0%';
+ set('analysisRegistered',data.registered);set('analysisGenderRegistered','Male '+data.registeredSex.male+' · Female '+data.registeredSex.female+' · Not recorded '+data.registeredSex.unknown);
+ set('analysisAppeared',data.appeared);set('analysisGenderAppeared','Male '+data.appearedSex.male+' · Female '+data.appearedSex.female+' · Not recorded '+data.appearedSex.unknown);
+ set('analysisComplete',data.complete);set('analysisPending','Pending '+data.pending);set('analysisAverage',data.average===null?'—':data.average.toFixed(2)+'%');
+ set('analysisLow',data.low+' ('+pct(data.low)+')');set('analysisMiddle',data.middle+' ('+pct(data.middle)+')');set('analysisHigh',data.high+' ('+pct(data.high)+')');set('analysisAbove50',data.above50);set('analysisAbove50Pct',pct(data.above50)+' of complete results');
+ $('analysisRows').innerHTML=data.rows.length?data.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.id)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded')+'</td><td>'+esc(r.className)+'</td><td>'+(r.total===null?'—':r.total.toFixed(2))+'</td><td>'+esc(r.status)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No students match this filter.</td></tr>';
+ $('analysisMessage').textContent='Updated from '+data.rows.length+' registered student record(s). Categories use completed weighted totals only.';
+ return data;
+}
+function exportExamAnalysisCsv(){
+ const data=renderExamAnalysis();if(!data)return;
+ const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=[['Hidase Lideta Secondary School'],['Examination Result Analysis'],['Class filter',$('analysisClass').selectedOptions[0]?.text||'All classes'],['Academic year',$('analysisYear').value||'All years'],['Semester',$('analysisSemester').value||'All semesters'],[],['Registered',data.registered,'Appeared',data.appeared,'Complete',data.complete,'Pending',data.pending],['Male registered',data.registeredSex.male,'Female registered',data.registeredSex.female,'Sex not recorded',data.registeredSex.unknown],['Class average',data.average===null?'':data.average.toFixed(2)],['49% or below',data.low,'50–74%',data.middle,'75% or above',data.high,'Above 50%',data.above50],[],['No.','Student ID','Student Name','Sex','Class','Result /100','Status'],...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex,r.className,r.total===null?'':r.total.toFixed(2),r.status]),[],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']];
+ const csv='\ufeff'+rows.map(row=>row.map(quote).join(',')).join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Hidase-Lideta-Exam-Analysis.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ $('analysisMessage').textContent='Excel-compatible CSV exported. Open it in Microsoft Excel.';
+}
+function exportExamAnalysisPdf(){
+ renderExamAnalysis();
+ const content=$('examAnalysis').cloneNode(true);
+ content.querySelectorAll('select,button,.toolbar').forEach(el=>el.remove());
+ const w=window.open('','_blank');if(!w){$('analysisMessage').textContent='Allow pop-ups to print the PDF.';return;}
+ w.document.write('<!doctype html><html><head><title>Examination Result Analysis</title><style>body{font:12px Arial;padding:20px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left}.stats{display:flex;flex-wrap:wrap;gap:10px}.card{border:1px solid #aaa;padding:8px;min-width:130px}.report-signatures{display:flex;justify-content:space-around;margin-top:60px}.report-signatures span{display:block;width:150px;height:25px;border-bottom:1px solid #333}</style></head><body>'+content.innerHTML+'</body></html>');
+ w.document.close();w.focus();setTimeout(()=>w.print(),300);
+}
+$('refreshExamAnalysis').addEventListener('click',renderExamAnalysis);
+$('analysisClass').addEventListener('change',renderExamAnalysis);
+$('analysisYear').addEventListener('change',renderExamAnalysis);
+$('analysisSemester').addEventListener('change',renderExamAnalysis);
+$('analysisExportCsv').addEventListener('click',exportExamAnalysisCsv);
+$('analysisExportPdf').addEventListener('click',exportExamAnalysisPdf);
+
 
 let activeQuestionExamId = null;
 let staffExams = [];
