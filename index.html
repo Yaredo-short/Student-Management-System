@@ -869,6 +869,7 @@ async function loadClasses() {
 }
 
 async function loadCteModuleWeights(){const {data,error}=await supabaseClient.from('cte_module_weights').select('grade,program,module_number,weight_percent').order('grade').order('program').order('module_number');if(error){console.error(error.message);cteModuleWeights=[];return;}cteModuleWeights=data||[];}
+function requiresWdStudentId(classId){const cls=classes.find(item=>item.id===classId);return !!cls&&Number(cls.grade)===11&&cls.program==='Web Design and Development'&&['B','C'].includes(cls.section);}
 function isDynamicCteClass(cls){return !!cls&&cls.program&&cls.program!=='General'&&!(Number(cls.grade)===11&&cls.program==='Web Design and Development'&&['B','C'].includes(cls.section));}
 function weightsForClass(cls){return isDynamicCteClass(cls)?cteModuleWeights.filter(w=>Number(w.grade)===Number(cls.grade)&&w.program===cls.program).sort((a,b)=>a.module_number-b.module_number):[];}
 function calculateCteTotal(values,weights){if(!weights.length||weights.some(w=>values[Number(w.module_number)-1]==null))return null;return weights.reduce((sum,w)=>sum+Number(values[Number(w.module_number)-1])*Number(w.weight_percent)/100,0);}
@@ -1891,6 +1892,13 @@ $('accountManagementRows').addEventListener('click', async (event) => {
   }
 });
 
+/* Keep the student ID format consistent for Grade 11 B/C Web Design and Development. */
+$('classId').addEventListener('change', () => {
+  const needsWd = requiresWdStudentId($('classId').value);
+  $('studentId').placeholder = needsWd ? 'WD60/2019' : 'Enter student ID';
+  if (needsWd && /^HL/i.test($('studentId').value.trim())) $('studentId').value = $('studentId').value.trim().replace(/^HL/i, 'WD');
+});
+
 /* Register a student directly in Supabase. */
 $('studentForm').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1901,6 +1909,8 @@ $('studentForm').addEventListener('submit', async (event) => {
   const ageInput = $('studentAge').value.trim();
   const age = ageInput === '' ? null : Number(ageInput);
   const classId = $('classId').value;
+  const needsWdStudentId = requiresWdStudentId(classId);
+  if (needsWdStudentId && !/^WD\d+\/2019$/i.test(studentCode)) return alert('Grade 11 B and C Web Design and Development student IDs must use the WD##/2019 format, for example WD60/2019.');
   if (age !== null && (!Number.isInteger(age) || age < 1 || age > 100)) return alert('Enter a valid age from 1 to 100.');
   const initialPassword = $('studentInitialPin').value;
   if (!fullName || !classId) return alert('Enter the student name and select a class.');
