@@ -1799,10 +1799,22 @@ $('exportPerformanceCsv').addEventListener('click', () => {
   document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
 });
 
+const roleTabAccess = {
+  admin: new Set(['dashboard','students','attendance','marks','examAnalysis','assignments','accounts','schedules','activityLog','parentNotificationsAdmin','schoolAnnouncementsAdmin','examManagement']),
+  teacher: new Set(['students','attendance','marks','examAnalysis','examManagement']),
+  vice_director: new Set(['examAnalysis'])
+};
 document.querySelectorAll('[data-tab]').forEach((button) => {
   button.addEventListener('click', () => {
+    const allowedTabs = roleTabAccess[currentRole];
+    if (!allowedTabs || !allowedTabs.has(button.dataset.tab)) {
+      console.warn('Blocked dashboard tab for role:', currentRole, button.dataset.tab);
+      return;
+    }
     document.querySelectorAll('[data-tab]').forEach((item) => item.classList.toggle('active', item === button));
-    document.querySelectorAll('.panel').forEach((panel) => panel.classList.toggle('show', panel.id === button.dataset.tab));
+    document.querySelectorAll('.panel').forEach((panel) => {
+      panel.classList.toggle('show', panel.id === button.dataset.tab);
+    });
   });
 });
 
