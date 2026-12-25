@@ -1126,6 +1126,7 @@ th,td{overflow-wrap:anywhere}
       <div class="card stat"><span class="stat-label">75% or above</span><strong id="analysisHigh">0</strong></div>
       <div class="card stat"><span class="stat-label">Above 50%</span><strong id="analysisAbove50">0</strong><small id="analysisAbove50Pct">0%</small></div>
     </div>
+    <div id="adminViceGradeAnalysis" style="display:none;margin:14px 0"></div>
     <div class="toolbar" style="margin:14px 0;flex-wrap:wrap">
       <button id="analysisExportExcel" type="button">Export Excel (.xlsx)</button>
       <button id="analysisExportPdf" type="button" style="background:#b42318">Print / Save PDF</button>
@@ -1940,6 +1941,16 @@ function renderExamAnalysis(){
  });
  $('analysisTemplateSemester').textContent=meta.semester==='1'?'1ST':meta.semester==='2'?'2ND':'SELECTED';
  $('analysisTemplateAverage').textContent=data.average===null?'—':data.average.toFixed(2)+'%';
+ const gradePanel=$('adminViceGradeAnalysis');
+ if(gradePanel){
+  const showGradePanels=['admin','vice_director'].includes(currentRole);
+  gradePanel.style.display=showGradePanels?'block':'none';
+  if(showGradePanels){
+   const gradeStats=grade=>{const rows=data.rows.filter(r=>Number(r.grade)===grade&&r.program&&r.program!=='General');const done=rows.filter(r=>r.complete);const avg=done.length?done.reduce((sum,r)=>sum+r.total,0)/done.length:null;return {rows,registered:rows.length,appeared:rows.filter(r=>r.appeared).length,complete:done.length,pending:rows.filter(r=>r.appeared&&!r.complete).length,average:avg,below:done.filter(r=>r.total<50).length,mid:done.filter(r=>r.total>=50&&r.total<75).length,high:done.filter(r=>r.total>=75).length,above:done.filter(r=>r.total>50).length};};
+   const panelHtml=[11,12].map(grade=>{const x=gradeStats(grade),depts=[...new Set(x.rows.map(r=>r.program))].sort();return '<section style="margin:12px 0;padding:14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff"><h3>Grade '+grade+' — Exam Result Analysis</h3><p><b>Registered:</b> '+x.registered+' · <b>Appeared:</b> '+x.appeared+' · <b>Complete:</b> '+x.complete+' · <b>Pending:</b> '+x.pending+' · <b>Average:</b> '+(x.average===null?'—':x.average.toFixed(2)+'%')+' · <b>Below 50:</b> '+x.below+' · <b>50 and above:</b> '+x.above+'</p><div style="overflow-x:auto"><table><thead><tr><th>Department</th><th>Registered</th><th>Appeared</th><th>Complete</th><th>Pending</th><th>Average</th><th>Below 50</th><th>50+</th></tr></thead><tbody>'+ (depts.length?depts.map(dept=>{const list=x.rows.filter(r=>r.program===dept),done=list.filter(r=>r.complete),avg=done.length?done.reduce((sum,r)=>sum+r.total,0)/done.length:null;return '<tr><td>'+esc(dept)+'</td><td>'+list.length+'</td><td>'+list.filter(r=>r.appeared).length+'</td><td>'+done.length+'</td><td>'+list.filter(r=>r.appeared&&!r.complete).length+'</td><td>'+(avg===null?'—':avg.toFixed(2)+'%')+'</td><td>'+done.filter(r=>r.total<50).length+'</td><td>'+done.filter(r=>r.total>=50).length+'</td></tr>';}).join(''):'<tr><td colspan="8">No Grade '+grade+' department results for the selected filters.</td></tr>')+'</tbody></table></div></section>';}).join('');
+   gradePanel.innerHTML=panelHtml;
+  }
+ }
  const set=(id,value)=>$(id).textContent=value;
  const pct=n=>data.complete?(n/data.complete*100).toFixed(1)+'%':'0%';
  set('analysisRegistered',data.registered);set('analysisGenderRegistered','Male '+data.registeredSex.male+' · Female '+data.registeredSex.female+' · Not recorded '+data.registeredSex.unknown);
@@ -1968,18 +1979,25 @@ function exportExamAnalysisExcel(){
   ['Below 50%',data.low],['50%–74%',data.middle],['75% or above',data.high],['Above 50%',data.above50],
   [],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']
  ];
+ const gradeRows=grade=>{const rows=data.rows.filter(r=>Number(r.grade)===grade&&r.program&&r.program!=='General');const out=[['Grade '+grade+' Exam Result Analysis'],['Department','Registered','Appeared','Complete','Pending','Average','Below 50','50+']];const depts=[...new Set(rows.map(r=>r.program))].sort();const add=(name,list)=>{const done=list.filter(r=>r.complete),avg=done.length?done.reduce((sum,r)=>sum+r.total,0)/done.length:'';out.push([name,list.length,list.filter(r=>r.appeared).length,done.length,list.filter(r=>r.appeared&&!r.complete).length,avg===''?'':Number(avg.toFixed(2)),done.filter(r=>r.total<50).length,done.filter(r=>r.total>=50).length]);};add('GRADE '+grade+' TOTAL',rows);depts.forEach(dept=>add(dept,rows.filter(r=>r.program===dept)));out.push([],['Student Results'],['No.','Student ID','Student Name','Sex','Class','Result /100','Status'],...rows.map((r,i)=>[i+1,r.id,r.name,r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded',r.className,r.total===null?'':Number(r.total.toFixed(2)),r.status]));return out;};
  const details=[['No.','Student ID','Student Name','Sex','Class / Subject','Result /100','Status'],
   ...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded',r.className,r.total===null?'':Number(r.total.toFixed(2)),r.status])];
  if(window.XLSX?.utils&&typeof window.XLSX.writeFile==='function'){
   const workbook=window.XLSX.utils.book_new();
   const summarySheet=window.XLSX.utils.aoa_to_sheet(summary);
   const detailSheet=window.XLSX.utils.aoa_to_sheet(details);
+  const grade11Sheet=window.XLSX.utils.aoa_to_sheet(gradeRows(11));
+  const grade12Sheet=window.XLSX.utils.aoa_to_sheet(gradeRows(12));
   summarySheet['!cols']=[{wch:30},{wch:28},{wch:25},{wch:20},{wch:22}];
   detailSheet['!cols']=[{wch:8},{wch:18},{wch:32},{wch:18},{wch:48},{wch:15},{wch:18}];
   window.XLSX.utils.book_append_sheet(workbook,summarySheet,'Analysis Summary');
   window.XLSX.utils.book_append_sheet(workbook,detailSheet,'Student Results');
+  if(['admin','vice_director'].includes(currentRole)){
+   window.XLSX.utils.book_append_sheet(workbook,grade11Sheet,'Grade 11 Analysis');
+   window.XLSX.utils.book_append_sheet(workbook,grade12Sheet,'Grade 12 Analysis');
+  }
   window.XLSX.writeFile(workbook,'Hidase-Lideta-Exam-Analysis.xlsx');
-  $('analysisMessage').textContent='Excel workbook (.xlsx) exported with Summary and Student Results sheets.';
+  $('analysisMessage').textContent='Excel workbook (.xlsx) exported with Summary and Student Results; Admin/Vice Director exports also include separate Grade 11 and Grade 12 sheets.';
   return;
  }
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
