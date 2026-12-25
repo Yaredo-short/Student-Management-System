@@ -922,7 +922,6 @@ async function showDashboard(profile) {
   $('staffProfileTools').classList.toggle('hidden', isViceDirector);
   $('staffSchoolAnnouncements').classList.toggle('hidden', isViceDirector);
   document.querySelectorAll('#appMain > .dashboard-hero, #appMain > .stats').forEach(el => el.classList.toggle('hidden', isViceDirector));
-  $('dashboardTitle').textContent = isViceDirector ? 'CTE Results & Grade-Level Analysis' : (isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard');
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
   $('dashboardTitle').textContent = isViceDirector ? 'CTE Results & Grade-Level Analysis' : (isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard');
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
@@ -1415,7 +1414,8 @@ function initExamAnalysisFilters(){
  const classSelect=$('analysisClass'),yearSelect=$('analysisYear'),semesterSelect=$('analysisSemester');
  if(!classSelect||!yearSelect||!semesterSelect)return;
  const previousClass=classSelect.value,previousYear=yearSelect.value,previousSemester=semesterSelect.value;
- classSelect.innerHTML='<option value="">All classes / subjects</option>'+classes.map(cls=>'<option value="'+esc(cls.id)+'">'+esc(classLabel(cls))+'</option>').join('');
+ const analysisClasses=currentRole==='vice_director'?classes.filter(cls=>[11,12].includes(Number(cls.grade))&&cls.program&&cls.program!=='General'):classes;
+ classSelect.innerHTML='<option value="">All classes / subjects</option>'+analysisClasses.map(cls=>'<option value="'+esc(cls.id)+'">'+esc(classLabel(cls))+'</option>').join('');
  const years=[...new Set(marks.map(m=>m.academicYear).filter(Boolean))].sort();
  const semesters=[...new Set(marks.map(m=>Number(m.semester)).filter(Number.isFinite))].sort((a,b)=>a-b);
  yearSelect.innerHTML='<option value="">All years</option>'+years.map(y=>'<option value="'+esc(y)+'">'+esc(y)+'</option>').join('');
@@ -1425,9 +1425,9 @@ function initExamAnalysisFilters(){
  if(Array.from(semesterSelect.options).some(o=>o.value===previousSemester))semesterSelect.value=previousSemester;
 }
 function buildExamAnalysis(){
- if(!['admin','teacher'].includes(currentRole))return null;
+ if(!['admin','teacher','vice_director'].includes(currentRole))return null;
  const classId=$('analysisClass').value,year=$('analysisYear').value,semester=$('analysisSemester').value;
- const scope=students.filter(s=>(!classId||s.classId===classId));
+ const scope=students.filter(s=>(!classId||s.classId===classId)&&(currentRole!=='vice_director'||([11,12].includes(Number(classes.find(c=>c.id===s.classId)?.grade))&&classes.find(c=>c.id===s.classId)?.program&&classes.find(c=>c.id===s.classId)?.program!=='General')));
  const selectedMarks=marks.filter(m=>(!classId||m.classId===classId)&&(!year||m.academicYear===year)&&(!semester||Number(m.semester)===Number(semester)));
  const markFor=(st)=>selectedMarks.filter(m=>m.studentDbId===st.dbId).sort((a,b)=>(b.academicYear||'').localeCompare(a.academicYear||'')||Number(b.semester)-Number(a.semester))[0]||null;
  const rows=scope.map(st=>{
@@ -1456,8 +1456,9 @@ function renderExamAnalysis(){
  set('analysisAppeared',data.appeared);set('analysisGenderAppeared','Male '+data.appearedSex.male+' · Female '+data.appearedSex.female+' · Not recorded '+data.appearedSex.unknown);
  set('analysisComplete',data.complete);set('analysisPending','Pending '+data.pending);set('analysisAverage',data.average===null?'—':data.average.toFixed(2)+'%');
  set('analysisLow',data.low+' ('+pct(data.low)+')');set('analysisMiddle',data.middle+' ('+pct(data.middle)+')');set('analysisHigh',data.high+' ('+pct(data.high)+')');set('analysisAbove50',data.above50);set('analysisAbove50Pct',pct(data.above50)+' of complete results');
- $('analysisRows').innerHTML=data.rows.length?data.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.id)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded')+'</td><td>'+esc(r.className)+'</td><td>'+(r.total===null?'—':r.total.toFixed(2))+'</td><td>'+esc(r.status)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No students match this filter.</td></tr>';
- $('analysisMessage').textContent='Updated from '+data.rows.length+' registered student record(s). Categories use completed weighted totals only.';
+ const visibleRows=currentRole==='vice_director'?data.rows.filter(r=>[11,12].includes(r.grade)&&r.program!=='General'):data.rows;
+  $('analysisRows').innerHTML=visibleRows.length?visibleRows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.id)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded')+'</td><td>'+esc(r.className)+'</td><td>'+(r.total===null?'—':r.total.toFixed(2))+'</td><td>'+esc(r.status)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No students match this filter.</td></tr>';
+ $('analysisMessage').textContent='Updated from '+visibleRows.length+' registered student record(s). Categories use completed weighted totals only.';
  return data;
 }
 function exportExamAnalysisExcel(){
