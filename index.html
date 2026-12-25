@@ -652,7 +652,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
     </form>
     <section style="margin:16px 0;background:#f8fbff;border:1px solid #dbeafe">
       <h3 style="margin-top:0;color:#12356b">Bulk mark entry</h3>
-      <p class="hint">Choose your assigned class, enter marks for multiple students, then save all entered marks together. Existing marks are kept when a cell is left blank.</p>
+      <p class="hint">Choose any class, enter or edit marks for multiple students, then save all entered marks together. Existing marks are kept when a cell is left blank.</p>
       <label for="bulkMarksClass">Class</label><select id="bulkMarksClass"><option value="">Select a class</option></select>
       <div style="overflow-x:auto"><table><thead><tr><th>Student ID</th><th>Student name</th><th>Module 1 /100</th><th>Module 2 /100</th><th>Module 3 /100</th></tr></thead><tbody id="bulkMarksRows"><tr><td colspan="5" class="empty">Select a class to load students.</td></tr></tbody></table></div>
       <div class="toolbar" style="margin-top:12px;flex-wrap:wrap">
@@ -669,7 +669,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
 
   <section id="assignments" class="panel">
     <h2>Teacher class assignments</h2>
-    <p class="hint">Only the administrator can assign teachers. Teachers can access student records, marks, and attendance only for their assigned classes.</p>
+    <p class="hint">Only the administrator can assign teachers. All teachers can view and edit examination marks for every class; class assignments are not required for mark entry.</p>
     <form id="teacherAssignmentForm" class="data-form">
       <div><label for="assignmentTeacher">Teacher</label><select id="assignmentTeacher" required><option value="">Loading teachers...</option></select></div>
       <div><label for="assignmentClass">Class</label><select id="assignmentClass" required><option value="">Select class</option></select></div>
