@@ -1245,7 +1245,7 @@ async function showDashboard(profile) {
   // Apply an explicit teacher allowlist. Hiding only selected admin tabs left
   // some management panels reachable through the dashboard navigation.
   if (isTeacher) {
-    const teacherTabs = new Set(['students','attendance','marks','examAnalysis','examManagement']);
+    const teacherTabs = new Set(['dashboard','students','attendance','marks','examManagement']);
     document.querySelectorAll('nav.tabs button[data-tab]').forEach(button => {
       button.classList.toggle('hidden', !teacherTabs.has(button.dataset.tab));
     });
@@ -1270,7 +1270,7 @@ async function showDashboard(profile) {
   });
   // School-wide performance totals are reserved for Admin; teachers use their class workspace.
   document.querySelectorAll('#appMain > .dashboard-hero, #appMain > .stats').forEach(el => {
-    el.classList.toggle('hidden', !isAdmin && !isViceDirector);
+    el.classList.toggle('hidden', !['admin','teacher'].includes(currentRole) && !isViceDirector);
   });
   document.querySelectorAll('nav.tabs button').forEach(button => { if (button.id !== 'examAnalysisTab') button.classList.toggle('hidden', isViceDirector); });
   $('examAnalysisTab').classList.toggle('hidden', false);
