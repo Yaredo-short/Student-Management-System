@@ -957,7 +957,7 @@ async function loadMarks(){
  if(legacyRes.error||cteRes.error){const e=legacyRes.error||cteRes.error;$('marksResult').textContent='Could not load marks: '+e.message;marks=[];return;}
  const legacy=(legacyRes.data||[]).map(r=>{const st=students.find(x=>x.dbId===r.student_id);return {dbId:r.id,studentDbId:r.student_id,name:st?.name||'Student record',classId:st?.classId,academicYear:r.academic_year,semester:Number(r.semester),m1:r.module1==null?null:Number(r.module1),m2:r.module2==null?null:Number(r.module2),m3:r.module3==null?null:Number(r.module3),m4:null,total:r.weighted_total==null?null:Number(r.weighted_total),cte:false};});
  const grouped=new Map();(cteRes.data||[]).forEach(r=>{const k=[r.student_id,r.class_id,r.academic_year,r.semester].join('|');if(!grouped.has(k))grouped.set(k,{dbId:r.id,studentDbId:r.student_id,classId:r.class_id,academicYear:r.academic_year,semester:Number(r.semester),m1:null,m2:null,m3:null,m4:null,cte:true});grouped.get(k)['m'+r.module_number]=Number(r.raw_mark);});
- const cte=[...grouped.values()].map(r=>{const st=students.find(x=>x.dbId===r.studentDbId),cls=classes.find(x=>x.id===r.classId);r.name=st?.name||'Student record';r.total=calculateCteTotal([r.m1,r.m2,r.m3,r.m4],weightsForClass(cls));return r;});marks=[...legacy,...cte];
+ const cte=[...grouped.values()].map(r=>{const st=students.find(x=>x.dbId===r.studentDbId),cls=classes.find(x=>x.id===r.classId);r.name=st?.name||'Student record';r.total=calculateCteTotal([r.m1,r.m2,r.m3,r.m4],weightsForClass(cls));return r;});marks=[...legacy,...cte];if($('analysisRows')&&['admin','teacher'].includes(currentRole))renderExamAnalysis();
 }
 
 function markScheduleForClass(classId, year='2019 E.C.', semester=1) {
@@ -1331,6 +1331,7 @@ function exportExamAnalysisPdf(){
  w.document.write('<!doctype html><html><head><title>Examination Result Analysis</title><style>body{font:12px Arial;padding:20px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left}.stats{display:flex;flex-wrap:wrap;gap:10px}.card{border:1px solid #aaa;padding:8px;min-width:130px}.report-signatures{display:flex;justify-content:space-around;margin-top:60px}.report-signatures span{display:block;width:150px;height:25px;border-bottom:1px solid #333}</style></head><body>'+content.innerHTML+'</body></html>');
  w.document.close();w.focus();setTimeout(()=>w.print(),300);
 }
+$('examAnalysisTab').addEventListener('click',renderExamAnalysis);
 $('refreshExamAnalysis').addEventListener('click',renderExamAnalysis);
 $('analysisClass').addEventListener('change',renderExamAnalysis);
 $('analysisYear').addEventListener('change',renderExamAnalysis);
