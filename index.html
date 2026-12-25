@@ -1103,6 +1103,17 @@ th,td{overflow-wrap:anywhere}
         <span>A/year: <b id="analysisReportYear">2019 E.C.</b></span>
       </div>
     </div>
+    <div id="analysisTemplateTable" style="overflow-x:auto;margin:12px 0">
+      <table style="min-width:900px;text-align:center">
+        <thead>
+          <tr><th rowspan="3">Semester</th><th colspan="3">Those students registered</th><th colspan="3">Those students sitting on the exam</th><th colspan="9">The number of students scoring</th><th colspan="3">&gt;50%</th></tr>
+          <tr><th colspan="3">Registered</th><th colspan="3">Sitting on the exam</th><th colspan="3">≤49%</th><th colspan="3">50%–74%</th><th colspan="3">≥75%</th><th colspan="3">&gt;50%</th></tr>
+          <tr><th>M</th><th>F</th><th>T</th><th>M</th><th>F</th><th>T</th><th>M</th><th>F</th><th>T</th><th>M</th><th>F</th><th>T</th><th>M</th><th>F</th><th>T</th><th>M</th><th>F</th><th>T</th></tr>
+        </thead>
+        <tbody><tr><th id="analysisTemplateSemester">1ST</th><td id="analysisTemplateCell0">0</td><td id="analysisTemplateCell1">0</td><td id="analysisTemplateCell2">0</td><td id="analysisTemplateCell3">0</td><td id="analysisTemplateCell4">0</td><td id="analysisTemplateCell5">0</td><td id="analysisTemplateCell6">0</td><td id="analysisTemplateCell7">0</td><td id="analysisTemplateCell8">0</td><td id="analysisTemplateCell9">0</td><td id="analysisTemplateCell10">0</td><td id="analysisTemplateCell11">0</td><td id="analysisTemplateCell12">0</td><td id="analysisTemplateCell13">0</td><td id="analysisTemplateCell14">0</td><td id="analysisTemplateCell15">0</td><td id="analysisTemplateCell16">0</td><td id="analysisTemplateCell17">0</td></tr><tr><th>by %</th><td id="analysisTemplatePct0">0%</td><td id="analysisTemplatePct1">0%</td><td id="analysisTemplatePct2">0%</td><td id="analysisTemplatePct3">0%</td><td id="analysisTemplatePct4">0%</td><td id="analysisTemplatePct5">0%</td><td id="analysisTemplatePct6">0%</td><td id="analysisTemplatePct7">0%</td><td id="analysisTemplatePct8">0%</td><td id="analysisTemplatePct9">0%</td><td id="analysisTemplatePct10">0%</td><td id="analysisTemplatePct11">0%</td><td id="analysisTemplatePct12">0%</td><td id="analysisTemplatePct13">0%</td><td id="analysisTemplatePct14">0%</td><td id="analysisTemplatePct15">0%</td><td id="analysisTemplatePct16">0%</td><td id="analysisTemplatePct17">0%</td></tr></tbody>
+      </table>
+      <p style="margin:8px 0"><b>Class Average:</b> <span id="analysisTemplateAverage">—</span></p>
+    </div>
     <div class="stats performance-stats" id="analysisStats">
       <div class="card stat"><span class="stat-label">Registered</span><strong id="analysisRegistered">0</strong><small id="analysisGenderRegistered">Male 0 · Female 0 · Not recorded 0</small></div>
       <div class="card stat"><span class="stat-label">Appeared (any mark)</span><strong id="analysisAppeared">0</strong><small id="analysisGenderAppeared">Male 0 · Female 0</small></div>
@@ -1910,7 +1921,26 @@ function updateAnalysisReportHeading(){
 function renderExamAnalysis(){
  initExamAnalysisFilters();
  const data=buildExamAnalysis();if(!data)return;
- updateAnalysisReportHeading();
+ const meta=updateAnalysisReportHeading();
+ const bins=[
+  data.rows,
+  data.rows.filter(r=>r.appeared),
+  data.rows.filter(r=>r.complete&&r.total<50),
+  data.rows.filter(r=>r.complete&&r.total>=50&&r.total<75),
+  data.rows.filter(r=>r.complete&&r.total>=75),
+  data.rows.filter(r=>r.complete&&r.total>50)
+ ];
+ bins.forEach((group,bi)=>{
+  const counts=['M','F'].map(sex=>group.filter(r=>r.sex===sex).length);
+  counts.push(group.length);
+  counts.forEach((count,si)=>{
+   const idx=bi*3+si,cell=$('analysisTemplateCell'+idx),pct=$('analysisTemplatePct'+idx);
+   if(cell)cell.textContent=count;
+   if(pct)pct.textContent=(data.registered?(count/data.registered*100).toFixed(1):'0')+'%';
+  });
+ });
+ $('analysisTemplateSemester').textContent=meta.semester==='1'?'1ST':meta.semester==='2'?'2ND':'SELECTED';
+ $('analysisTemplateAverage').textContent=data.average===null?'—':data.average.toFixed(2)+'%';
  const set=(id,value)=>$(id).textContent=value;
  const cteRows=data.rows.filter(r=>[11,12].includes(r.grade)&&r.program&&r.program!=='General');
  const summarize=list=>{const done=list.filter(r=>r.complete),sum=done.reduce((a,r)=>a+r.total,0);return {registered:list.length,appeared:list.filter(r=>r.appeared).length,complete:done.length,pending:list.filter(r=>r.appeared&&!r.complete).length,average:done.length?sum/done.length:null,below:done.filter(r=>r.total<50).length,pass:done.filter(r=>r.total>=50).length};};
