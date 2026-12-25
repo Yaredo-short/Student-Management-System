@@ -838,7 +838,7 @@ async function loadProfile(session) {
   return true;
 }
 
-function classLabel(item) { const isGrade11WdBC = Number(item.grade) === 11 && item.program === 'Web Design and Development' && ['B','C'].includes(String(item.section)); const programLabel = isGrade11WdBC ? 'WD' : (item.program && item.program !== 'General' ? item.program : ''); return 'Grade ' + item.grade + ' · ' + (programLabel ? programLabel + ' · ' : '') + item.section + ' (' + item.academic_year + ')'; }
+function classLabel(item) { return 'Grade ' + item.grade + ' · ' + (item.program && item.program !== 'General' ? item.program + ' · ' : '') + item.section + ' (' + item.academic_year + ')'; }
 
 /* Load class rows with CTE program labels. */
 async function loadClasses() {
