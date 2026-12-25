@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hidase Lideta | Student Management System</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312356b'/%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23f5c542' stroke-width='3'/%3E%3Ctext x='32' y='39' font-family='Arial,sans-serif' font-size='21' font-weight='bold' text-anchor='middle' fill='white'%3EHL%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="public/hidase-logo.svg">
 <meta name="theme-color" content="#12356b">
 <style>
+.school-brand{display:flex;align-items:center;gap:14px;min-width:0}.school-brand-logo{width:76px;height:84px;object-fit:contain;flex:0 0 auto}.school-brand h1{margin:0 0 6px}.login-brand{text-align:center;margin:0 auto 14px}.login-brand img{width:112px;height:122px;object-fit:contain}.login-brand h2{margin:4px 0;color:#12356b}.report-logo{width:62px;height:68px;object-fit:contain;flex:0 0 auto}@media(max-width:480px){.school-brand{gap:9px}.school-brand-logo{width:56px;height:62px}.login-brand img{width:92px;height:100px}.report-logo{width:46px;height:50px}}
 :root{font-family:Arial,sans-serif;color:#172033;background:#f4f7fb}
 *{box-sizing:border-box}body{margin:0}
 header{background:#12356b;color:white;padding:20px 18px}header #dashboardMotto{margin:-20px -18px 16px;width:calc(100% + 36px)}
@@ -589,12 +590,12 @@ th,td{overflow-wrap:anywhere}
 </head>
 <body>
 <header><div id="dashboardMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="head">
-  <div><h1>Hidase Lideta Secondary School</h1><p id="welcomeText">Student Management System · Academic Year 2019 E.C. / 2026</p></div>
+  <div class="school-brand"><img class="school-brand-logo" src="public/hidase-logo.svg" alt="Hidase Lideta school logo"><div><h1>Hidase Lideta Secondary School</h1><p id="welcomeText">Student Management System · Academic Year 2019 E.C. / 2026</p></div></div>
   <div class="toolbar"><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
 </div></header>
 
 <div id="loginOverlay" class="login-overlay"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="login-card">
-  <h2 id="loginPageTitle">Hidase Lideta Secondary School</h2>
+  <div class="login-brand"><img src="public/hidase-logo.svg" alt="Hidase Lideta school logo"><h2 id="loginPageTitle">Hidase Lideta Secondary School</h2></div>
   <p id="loginPageSubtitle" class="hint">Choose your secure portal to continue.</p>
   <section id="loginHome" class="login-role-grid">
     <button type="button" class="login-role-card" data-login-page="admin"><span>🛡️</span><strong>Admin Portal</strong><small>School management</small></button>
@@ -709,7 +710,7 @@ th,td{overflow-wrap:anywhere}
       <section id="studentReportCard" class="official-report-card" style="margin-top:16px">
         <div class="report-actions"><span class="hint">Your printable academic record</span><button id="printStudentReport" type="button">Print / Save PDF</button></div>
         <div class="report-school-heading">
-          <div class="report-crest" aria-label="Hidase Lideta initials">HL</div>
+          <img class="report-logo" src="public/hidase-logo.svg" alt="Hidase Lideta school logo">
           <div><h2>HIDASE LIDETA SECONDARY SCHOOL</h2><p>STUDENT ACADEMIC REPORT CARD</p><small>EDUCATION FOR ALL · ትምህርት ለሁሉም</small></div>
         </div>
         <div class="report-meta"><strong>OFFICIAL STUDENT REPORT</strong><span>Issue date: <b id="reportIssueDate">—</b></span></div>
