@@ -1062,7 +1062,7 @@ th,td{overflow-wrap:anywhere}
     </form>
     <section style="margin:16px 0;background:#f8fbff;border:1px solid #dbeafe">
       <h3 style="margin-top:0;color:#12356b">Bulk mark entry</h3>
-      <p class="hint">Choose any class, enter or edit marks for multiple students, then save all entered marks together. Existing marks are kept when a cell is left blank.</p>
+      <p class="hint">Choose a class, select Edit beside a student, change the module marks, then select Save all entered marks. Existing marks are kept when a cell is left blank.</p>
       <label for="bulkMarksClass">Class</label><select id="bulkMarksClass"><option value="">Select a class</option></select>
       <div style="overflow-x:auto"><table><thead><tr><th>Student ID</th><th>Student name</th><th>Module 1 /100</th><th>Module 2 /100</th><th>Module 3 /100</th></tr></thead><tbody id="bulkMarksRows"><tr><td colspan="5" class="empty">Select a class to load students.</td></tr></tbody></table></div>
       <div class="toolbar" style="margin-top:12px;flex-wrap:wrap">
@@ -1531,6 +1531,11 @@ function updateMarkEntryControls() {
   $('marksForm').querySelector('button[type="submit"]').disabled=!!oneLocked;
   $('marksForm').querySelectorAll('input').forEach(el=>el.disabled=!!oneLocked);
   $('saveBulkMarks').disabled=!!bulkLocked;
+  $('bulkMarksRows').querySelectorAll('tr[data-bulk-student]').forEach(row=>{
+    row.querySelectorAll('[data-bulk-module]').forEach(input=>{input.disabled=!!bulkLocked||row.dataset.editing!=='true';});
+    const editButton=row.querySelector('[data-edit-bulk-student]');
+    if(editButton)editButton.disabled=!!bulkLocked;
+  });
   $('submitFinalMarks').disabled=!selectedClass || !!bulkLocked;
   $('bulkMarksMessage').textContent=bulkLocked?'Mark entry is locked for this class. Contact the administrator.':(oneLocked?'Mark entry is locked for the selected student’s class.':'');
 }
@@ -1631,7 +1636,7 @@ function renderBulkMarks(){
  head.innerHTML='<th>Student ID</th><th>Student name</th>'+Array.from({length:count},(_,i)=>'<th>Module '+(i+1)+(weights[i]?' ('+Number(weights[i].weight_percent)+'%)':'')+' /100</th>').join('')+'<th>Weighted total</th>';
  if(!id){$('bulkMarksRows').innerHTML='<tr><td colspan="'+(count+3)+'" class="empty">Select a class to load students.</td></tr>';return;}
  const list=students.filter(s=>s.classId===id).sort((x,y)=>x.name.localeCompare(y.name));if(!list.length){$('bulkMarksRows').innerHTML='<tr><td colspan="'+(count+3)+'" class="empty">No students are available in this class.</td></tr>';return;}
- $('bulkMarksRows').innerHTML=list.map(st=>{const rec=marks.find(m=>m.studentDbId===st.dbId&&m.classId===id)||marks.find(m=>m.studentDbId===st.dbId&&!m.cte),vals=Array.from({length:count},(_,i)=>rec?.['m'+(i+1)]??null),total=weights.length?calculateCteTotal(vals,weights):(rec?.total??(vals.slice(0,3).every(v=>v!=null)?vals[0]*.55+vals[1]*.34+vals[2]*.11:null));return '<tr data-bulk-student="'+esc(st.dbId)+'"><td>'+esc(st.id)+'</td><td>'+esc(st.name)+'</td>'+vals.map((v,i)=>'<td><input aria-label="'+esc(st.name)+' Module '+(i+1)+'" data-bulk-module="'+(i+1)+'" type="number" min="0" max="100" step="0.01" value="'+(v==null?'':v)+'" placeholder="'+(v==null?'Enter mark':Number(v).toFixed(2))+'" style="min-width:105px;margin:0"></td>').join('')+'<td>'+(total==null?'Pending':total.toFixed(2))+'</td></tr>';}).join('');
+ $('bulkMarksRows').innerHTML=list.map(st=>{const rec=marks.find(m=>m.studentDbId===st.dbId&&m.classId===id)||marks.find(m=>m.studentDbId===st.dbId&&!m.cte),vals=Array.from({length:count},(_,i)=>rec?.['m'+(i+1)]??null),total=weights.length?calculateCteTotal(vals,weights):(rec?.total??(vals.slice(0,3).every(v=>v!=null)?vals[0]*.55+vals[1]*.34+vals[2]*.11:null));return '<tr data-bulk-student="'+esc(st.dbId)+'" data-editing="false"><td>'+esc(st.id)+'</td><td>'+esc(st.name)+'</td>'+vals.map((v,i)=>'<td><input disabled aria-label="'+esc(st.name)+' Module '+(i+1)+'" data-bulk-module="'+(i+1)+'" type="number" min="0" max="100" step="0.01" value="'+(v==null?'':v)+'" placeholder="'+(v==null?'Enter mark':Number(v).toFixed(2))+'" style="min-width:105px;margin:0"></td>').join('')+'<td>'+(total==null?'Pending':total.toFixed(2))+'</td><td><button type="button" data-edit-bulk-student style="background:#174b91">Edit</button></td></tr>';}).join('');
 }
 
 function getSelectedClassMarks(){
@@ -2764,6 +2769,22 @@ $('bulkMarksClass').addEventListener('change', () => {
 
 $('exportMarksExcel').addEventListener('click', downloadMarksExcel);
 $('exportMarksPdf').addEventListener('click', exportMarksPdf);
+
+$('bulkMarksRows').addEventListener('click', event => {
+  const button=event.target.closest('[data-edit-bulk-student]');
+  if(!button)return;
+  if(!['admin','teacher'].includes(currentRole))return;
+  const row=button.closest('tr[data-bulk-student]');
+  if(!row)return;
+  const schedule=markScheduleForClass($('bulkMarksClass').value);
+  const locked=schedule&&(schedule.manually_locked||schedule.final_submitted_at||(schedule.opens_at&&Date.now()<new Date(schedule.opens_at).getTime())||(schedule.closes_at&&Date.now()>=new Date(schedule.closes_at).getTime()));
+  if(locked){$('bulkMarksMessage').textContent='Mark entry is locked for this class. Contact the administrator.';return;}
+  const editing=row.dataset.editing==='true';
+  row.dataset.editing=editing?'false':'true';
+  row.querySelectorAll('[data-bulk-module]').forEach(input=>input.disabled=editing);
+  button.textContent=editing?'Edit':'Editing…';
+  if(!editing){row.querySelector('[data-bulk-module]')?.focus();$('bulkMarksMessage').textContent='Edit the marks, then select “Save all entered marks” to store your changes.';}
+});
 
 $('saveBulkMarks').addEventListener('click', async () => {
   if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in as school staff.');
