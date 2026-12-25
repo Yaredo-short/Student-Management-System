@@ -325,7 +325,7 @@ pre, code { max-width:100%; overflow-x:auto; }
   <p class="hint">Choose your account type, then enter your login details.</p>
   <label for="loginRole">Login as</label>
   <select id="loginRole">
-    <option value="staff">Admin / Teacher</option>
+    <option value="staff">Admin / Teacher / Vice Director</option>
     <option value="student">Student</option>
     <option value="parent">Parent</option>
   </select>
@@ -635,6 +635,17 @@ pre, code { max-width:100%; overflow-x:auto; }
       </form>
       <p id="createTeacherMessage" class="hint" aria-live="polite"></p>
     </section>
+    <section style="background:#f8fbff;border:1px solid #dbeafe;margin:12px 0;padding:14px;border-radius:12px">
+      <h3 style="margin-top:0;color:#12356b">Create Vice Director account</h3>
+      <p class="hint">Vice Directors can view CTE results and grade-level analysis for Grades 11 and 12. They cannot edit records or marks.</p>
+      <form id="createViceDirectorForm" class="data-form">
+        <div><label for="newViceDirectorName">Full name</label><input id="newViceDirectorName" autocomplete="name" required></div>
+        <div><label for="newViceDirectorEmail">Email</label><input id="newViceDirectorEmail" type="email" autocomplete="email" required></div>
+        <div><label for="newViceDirectorPassword">Temporary password (8–72 characters)</label><input id="newViceDirectorPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+        <div style="align-self:end"><button id="createViceDirectorButton" type="submit">Create Vice Director</button></div>
+      </form>
+      <p id="createViceDirectorMessage" class="hint" aria-live="polite"></p>
+    </section>
     <label for="accountSearch">Search by name, email, Student ID or phone</label>
     <input id="accountSearch" placeholder="Type a name, email, ID or phone number">
     <p id="accountManagementMessage" class="hint" aria-live="polite">Loading account list...</p>
@@ -801,6 +812,7 @@ pre, code { max-width:100%; overflow-x:auto; }
       <div class="card stat"><span class="stat-label">75% or above</span><strong id="analysisHigh">0</strong></div>
       <div class="card stat"><span class="stat-label">Above 50%</span><strong id="analysisAbove50">0</strong><small id="analysisAbove50Pct">0%</small></div>
     </div>
+    <div id="cteGradeAnalysis" style="margin:14px 0"><p class="hint">Grade 11 and Grade 12 department summaries will appear here.</p></div>
     <div class="toolbar" style="margin:14px 0;flex-wrap:wrap">
       <button id="analysisExportExcel" type="button">Export Excel (.xlsx)</button>
       <button id="analysisExportPdf" type="button" style="background:#b42318">Print / Save PDF</button>
@@ -904,10 +916,18 @@ async function showDashboard(profile) {
   $('parentNotificationsTab').classList.toggle('hidden', !isAdmin);
   $('schoolAnnouncementsTab').classList.toggle('hidden', !isAdmin);
   $('examManagementTab').classList.toggle('hidden', !['admin','teacher'].includes(currentRole));
+  const isViceDirector = currentRole === 'vice_director';
+  document.querySelectorAll('nav.tabs button').forEach(button => { if (button.id !== 'examAnalysisTab') button.classList.toggle('hidden', isViceDirector); });
+  $('examAnalysisTab').classList.toggle('hidden', false);
+  $('staffProfileTools').classList.toggle('hidden', isViceDirector);
+  $('staffSchoolAnnouncements').classList.toggle('hidden', isViceDirector);
+  document.querySelectorAll('#appMain > .dashboard-hero, #appMain > .stats').forEach(el => el.classList.toggle('hidden', isViceDirector));
+  $('dashboardTitle').textContent = isViceDirector ? 'CTE Results & Grade-Level Analysis' : (isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard');
   $('adminParentTools').classList.toggle('hidden', !isAdmin);
-  $('dashboardTitle').textContent = isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard';
+  $('dashboardTitle').textContent = isViceDirector ? 'CTE Results & Grade-Level Analysis' : (isAdmin ? 'Admin Performance Dashboard' : 'Teacher Performance Dashboard');
   $('studentActionHeading').textContent = isAdmin ? 'Action' : 'View only';
   await loadClasses();
+  if (isViceDirector) { document.querySelectorAll('#appMain > section.panel').forEach(panel => panel.classList.toggle('hidden', panel.id !== 'examAnalysis')); document.querySelector('[data-tab="examAnalysis"]')?.click(); }
   $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(cls => '<option value="'+esc(cls.id)+'">Grade '+cls.grade+' · '+esc(cls.section)+'</option>').join('');
   await loadTeacherAssignments();
   populateExamClassOptions();
@@ -939,9 +959,9 @@ async function loadProfile(session) {
     showLogin('Could not verify your staff profile. Contact the administrator.');
     return false;
   }
-  if (!profile || !['admin', 'teacher'].includes(profile.role)) {
+  if (!profile || !['admin', 'teacher', 'vice_director'].includes(profile.role)) {
     await supabaseClient.auth.signOut();
-    showLogin('Access denied. Only registered school administrators and teachers can sign in.');
+    showLogin('Access denied. Only registered school administrators, teachers and Vice Directors can sign in.');
     return false;
   }
   await showDashboard(profile);
@@ -1071,7 +1091,7 @@ async function loadMarks(){
  if(legacyRes.error||cteRes.error){const e=legacyRes.error||cteRes.error;$('marksResult').textContent='Could not load marks: '+e.message;marks=[];return;}
  const legacy=(legacyRes.data||[]).map(r=>{const st=students.find(x=>x.dbId===r.student_id);return {dbId:r.id,studentDbId:r.student_id,name:st?.name||'Student record',classId:st?.classId,academicYear:r.academic_year,semester:Number(r.semester),m1:r.module1==null?null:Number(r.module1),m2:r.module2==null?null:Number(r.module2),m3:r.module3==null?null:Number(r.module3),m4:null,total:r.weighted_total==null?null:Number(r.weighted_total),cte:false};});
  const grouped=new Map();(cteRes.data||[]).forEach(r=>{const k=[r.student_id,r.class_id,r.academic_year,r.semester].join('|');if(!grouped.has(k))grouped.set(k,{dbId:r.id,studentDbId:r.student_id,classId:r.class_id,academicYear:r.academic_year,semester:Number(r.semester),m1:null,m2:null,m3:null,m4:null,m5:null,m6:null,m7:null,cte:true});grouped.get(k)['m'+r.module_number]=Number(r.raw_mark);});
- const cte=[...grouped.values()].map(r=>{const st=students.find(x=>x.dbId===r.studentDbId),cls=classes.find(x=>x.id===r.classId);r.name=st?.name||'Student record';r.total=calculateCteTotal(Array.from({length:7},(_,i)=>r['m'+(i+1)]),weightsForClass(cls));return r;});marks=[...legacy,...cte];if($('analysisRows')&&['admin','teacher'].includes(currentRole))renderExamAnalysis();
+ const cte=[...grouped.values()].map(r=>{const st=students.find(x=>x.dbId===r.studentDbId),cls=classes.find(x=>x.id===r.classId);r.name=st?.name||'Student record';r.total=calculateCteTotal(Array.from({length:7},(_,i)=>r['m'+(i+1)]),weightsForClass(cls));return r;});marks=[...legacy,...cte];if($('analysisRows')&&['admin','teacher','vice_director'].includes(currentRole))renderExamAnalysis();
 }
 
 function markScheduleForClass(classId, year='2019 E.C.', semester=1) {
@@ -1417,7 +1437,7 @@ function buildExamAnalysis(){
    const calculated=weights.length?calculateCteTotal(vals,weights):(allEntered&&rec?.total!=null?Number(rec.total):null);
    const total=allEntered&&calculated!==null&&Number.isFinite(Number(calculated))?Number(calculated):(allEntered&&rec?.total!=null?Number(rec.total):null);
    const complete=allEntered&&total!==null&&Number.isFinite(total);
-   return {id:st.id,name:st.name,sex:st.sex||'',className:cls?classLabel(cls):'Unassigned',total:complete?total:null,appeared:any,complete,status:complete?'Complete':any?'Pending':'Not appeared'};
+   return {id:st.id,name:st.name,sex:st.sex||'',grade:cls?Number(cls.grade):null,program:cls?.program||'General',className:cls?classLabel(cls):'Unassigned',total:complete?total:null,appeared:any,complete,status:complete?'Complete':any?'Pending':'Not appeared'};
  }).sort((a,b)=>a.name.localeCompare(b.name));
  const appeared=rows.filter(r=>r.appeared),complete=rows.filter(r=>r.complete),totals=complete.map(r=>r.total);
  const countSex=list=>({male:list.filter(r=>r.sex==='M').length,female:list.filter(r=>r.sex==='F').length,unknown:list.filter(r=>!['M','F'].includes(r.sex)).length});
