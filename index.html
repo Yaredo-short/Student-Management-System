@@ -926,6 +926,20 @@ async function showDashboard(profile) {
   const isAdmin = currentRole === 'admin';
   const isTeacher = currentRole === 'teacher';
   const isViceDirector = currentRole === 'vice_director';
+
+  // Apply an explicit teacher allowlist. Hiding only selected admin tabs left
+  // some management panels reachable through the dashboard navigation.
+  if (isTeacher) {
+    const teacherTabs = new Set(['students','attendance','marks','examAnalysis','examManagement']);
+    document.querySelectorAll('nav.tabs button[data-tab]').forEach(button => {
+      button.classList.toggle('hidden', !teacherTabs.has(button.dataset.tab));
+    });
+    document.querySelectorAll('#appMain > section.panel').forEach(panel => {
+      panel.classList.toggle('hidden', !teacherTabs.has(panel.id));
+    });
+    $('dashboardTitle').textContent = 'Teacher Workspace';
+    $('studentActionHeading').textContent = 'View only';
+  }
   $('adminStudentTools').classList.toggle('hidden', !isAdmin);
   $('assignmentTab').classList.toggle('hidden', !isAdmin);
   $('accountManagementTab').classList.toggle('hidden', !isAdmin);
@@ -1036,7 +1050,12 @@ async function loadTeacherAssignments() {
   if (error) {
     console.error('Teacher assignment loading failed:', error.message);
     teacherAssignments = [];
-    $('assignmentMessage').textContent = 'Could not load teacher assignments: ' + error.message;
+    const message = 'Could not load your assigned classes: ' + error.message;
+    $('assignmentMessage').textContent = message;
+    if (currentRole === 'teacher' && $('teacherAssignedClassCards')) {
+      $('teacherAssignedClassCards').innerHTML = '<p class="notice">' + esc(message) + '</p>';
+      $('teacherAssignedClassCount').textContent = 'Unavailable';
+    }
     return;
   }
   teacherAssignments = data || [];
