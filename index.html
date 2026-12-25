@@ -1136,7 +1136,9 @@ const loginPageRoles = ['admin', 'teacher', 'vice_director', 'student', 'parent'
 const pageParams = new URLSearchParams(window.location.search);
 const requestedLoginPage = pageParams.get('login');
 const requestedSessionSlot = pageParams.get('session');
-const sessionSlot = ['admin', 'teacher', 'vice_director', 'student', 'parent'].includes(requestedSessionSlot) ? requestedSessionSlot : 'main';
+const sessionSlot = loginPageRoles.includes(requestedSessionSlot)
+  ? requestedSessionSlot
+  : (loginPageRoles.includes(requestedLoginPage) ? requestedLoginPage : 'main');
 const activeLoginPage = loginPageRoles.includes(requestedLoginPage) ? requestedLoginPage : null;
 const supabaseAuthOptions = sessionSlot === 'main' ? {} : {
   auth: { storageKey: 'hidase-lideta-sms-auth-' + sessionSlot }
@@ -1310,9 +1312,17 @@ async function loadProfile(session) {
     showLogin('Could not verify your staff profile. Contact the administrator.');
     return false;
   }
-  // A separate role tab has its own auth storage. Enforce that the account
-  // signed into that tab matches the role selected when the tab was opened.
+  // Each role-specific portal has isolated auth storage and accepts only its
+  // matching role. This also prevents an existing staff session from leaking
+  // into a Student or Parent portal opened in another tab.
   const staffSessionRoles = ['admin', 'teacher', 'vice_director'];
+  if (activeLoginPage && profile?.role !== activeLoginPage) {
+    await supabaseClient.auth.signOut();
+    const roleName = activeLoginPage === 'vice_director' ? 'Vice Director' :
+      activeLoginPage.charAt(0).toUpperCase() + activeLoginPage.slice(1);
+    showLogin('This is the ' + roleName + ' login page. Please use the matching portal account.');
+    return false;
+  }
   if (staffSessionRoles.includes(sessionSlot) && profile?.role !== sessionSlot) {
     await supabaseClient.auth.signOut();
     const roleName = sessionSlot === 'vice_director' ? 'Vice Director' : sessionSlot.charAt(0).toUpperCase() + sessionSlot.slice(1);
