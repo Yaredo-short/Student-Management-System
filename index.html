@@ -1110,7 +1110,7 @@ th,td{overflow-wrap:anywhere}
 
   <section id="assignments" class="panel">
     <h2>Teacher class assignments</h2>
-    <p class="hint">Only the administrator can assign teachers. All teachers can view and edit examination marks for every class; class assignments are not required for mark entry.</p>
+    <p class="hint">Only the administrator can assign teachers. Teachers can view and enter marks only for classes assigned by the administrator. Ask the administrator to assign your class if it is missing.</p>
     <form id="teacherAssignmentForm" class="data-form">
       <div><label for="assignmentTeacher">Teacher</label><select id="assignmentTeacher" required><option value="">Loading teachers...</option></select></div>
       <div><label for="assignmentClass">Class</label><select id="assignmentClass" required><option value="">Select class</option></select></div>
@@ -3633,7 +3633,10 @@ $('loginForm').addEventListener('submit', async (event) => {
     console.error('Login failed:', error.message);
     $('loginMessage').textContent = 'Login failed: ' + (error.message || 'Please check your email and password.');
   } finally {
-    $('loginButton').disabled = false; $('loginButton').textContent = 'Login'; $('loginPassword').value = '';
+    $('loginButton').disabled = false;
+    const roleButtonLabels = { admin: 'Admin Login', teacher: 'Teacher Login', vice_director: 'Vice Director Login' };
+    $('loginButton').textContent = roleButtonLabels[activeLoginPage] || 'Login';
+    $('loginPassword').value = '';
   }
 });
 const separateSessionRole = $('separateSessionRole');
