@@ -317,7 +317,7 @@ pre, code { max-width:100%; overflow-x:auto; }
 <body>
 <header><div id="dashboardMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="head">
   <div><h1>Hidase Lideta Secondary School</h1><p id="welcomeText">Student Management System · Academic Year 2019 E.C. / 2026</p></div>
-  <div class="toolbar"><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
+  <div class="toolbar"><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><select id="separateSessionRole" class="hidden" aria-label="Choose another account session" style="width:auto;max-width:150px;margin:0 4px 0 0;padding:8px"><option value="teacher">Teacher tab</option><option value="admin">Admin tab</option><option value="vice_director">Vice Director tab</option><option value="student">Student tab</option><option value="parent">Parent tab</option></select><button id="openSeparateSession" class="hidden" type="button" style="background:#0f766e">Open separate login</button><button id="logoutButton" class="hidden" type="button">Log out</button></div>
 </div></header>
 
 <div id="loginOverlay" class="login-overlay"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="login-card">
@@ -845,7 +845,12 @@ pre, code { max-width:100%; overflow-x:auto; }
 'use strict';
 const SUPABASE_URL = 'https://suucbnkxuivlqfnwpclr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_TvJLZRMEDYxXEJc4NMihOw_LbXbuUAh';
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Give each account-testing tab its own Supabase auth storage key.
+const requestedSessionSlot = new URLSearchParams(window.location.search).get('session');
+const sessionSlot = ['admin', 'teacher', 'vice_director', 'student', 'parent'].includes(requestedSessionSlot) ? requestedSessionSlot : 'main';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { storageKey: 'hidase-lideta-sms-auth-' + sessionSlot }
+});
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll('input[type="password"]').forEach((input) => {
   const wrapper = document.createElement('div');
@@ -3228,6 +3233,16 @@ $('loginForm').addEventListener('submit', async (event) => {
     $('loginButton').disabled = false; $('loginButton').textContent = 'Login'; $('loginPassword').value = '';
   }
 });
+const separateSessionRole = $('separateSessionRole');
+const openSeparateSessionButton = $('openSeparateSession');
+openSeparateSessionButton.addEventListener('click', () => {
+  const target = new URL(window.location.href);
+  target.search = '';
+  target.searchParams.set('session', separateSessionRole.value);
+  target.hash = '';
+  window.open(target.toString(), '_blank', 'noopener,noreferrer');
+});
+
 $('logoutButton').addEventListener('click', async () => {
   $('logoutButton').disabled = true;
   const { error } = await supabaseClient.auth.signOut();
