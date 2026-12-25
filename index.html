@@ -317,6 +317,103 @@ pre, code { max-width:100%; overflow-x:auto; }
   section:has(> table), div:has(> table) { overflow:visible!important; }
 }
 
+
+/* Hidase Lideta professional login experience */
+#loginOverlay{
+  isolation:isolate;overflow-y:auto;overflow-x:hidden;
+  background:radial-gradient(ellipse at 12% 12%,rgba(197,139,69,.19),transparent 34%),
+             radial-gradient(ellipse at 88% 85%,rgba(43,91,151,.28),transparent 38%),
+             linear-gradient(135deg,#07172f 0%,#102d55 52%,#07172f 100%);
+  justify-content:flex-start;gap:0;padding:clamp(14px,3vw,34px) 16px 18px;
+}
+#loginOverlay:before,#loginOverlay:after{
+  content:"";position:fixed;z-index:-1;border:1px solid rgba(245,197,66,.16);
+  border-radius:50%;pointer-events:none
+}
+#loginOverlay:before{width:440px;height:440px;top:-245px;right:-110px}
+#loginOverlay:after{width:320px;height:320px;bottom:-210px;left:-100px}
+#loginOverlay .school-marquee{
+  order:0;max-width:780px;margin:0 auto 14px;border:1px solid rgba(255,255,255,.16);
+  border-radius:999px;background:rgba(255,255,255,.09);color:#ffe3a1;
+  padding:8px 18px;backdrop-filter:blur(10px);box-shadow:0 8px 25px rgba(0,0,0,.12)
+}
+#loginOverlay .school-marquee span{font-size:clamp(11px,2.4vw,14px);letter-spacing:.45px;animation-duration:26s}
+#loginOverlay .login-card{
+  order:1;position:relative;width:100%;max-width:720px;margin:0 auto;padding:clamp(22px,4vw,38px);
+  border:1px solid rgba(255,255,255,.68);border-radius:22px;
+  background:linear-gradient(145deg,rgba(255,255,255,.99),rgba(247,250,255,.98));
+  box-shadow:0 28px 90px rgba(0,0,0,.34);overflow:hidden
+}
+#loginOverlay .login-card:before{
+  content:"";position:absolute;top:0;left:0;right:0;height:5px;
+  background:linear-gradient(90deg,#b87932,#f5c542,#e6b85c,#b87932)
+}
+#loginPageTitle{font-size:clamp(23px,4vw,31px);letter-spacing:-.7px;text-align:center;margin:4px 0 8px;color:#102d55}
+#loginPageSubtitle{text-align:center;font-size:14px;line-height:1.6;margin:0 auto 20px;max-width:480px;color:#65758b}
+#loginHome{padding-top:8px}
+.login-role-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:16px 0 4px}
+.login-role-card{
+  position:relative;min-height:128px;padding:18px 18px 17px 76px;gap:6px;
+  border:1px solid #e0e7f0;border-radius:15px;background:#fff;color:#142f54;
+  box-shadow:0 5px 18px rgba(20,47,84,.055);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease
+}
+.login-role-card span{
+  position:absolute;left:18px;top:19px;width:43px;height:43px;display:grid;place-items:center;
+  border-radius:12px;background:#edf3fb;font-size:23px
+}
+.login-role-card strong{font-size:15px;line-height:1.35;color:#12356b}
+.login-role-card small{font-size:12px;line-height:1.45;color:#718096}
+.login-role-card:hover,.login-role-card:focus-visible{
+  border-color:#c58b45;transform:translateY(-2px);box-shadow:0 12px 25px rgba(20,47,84,.12);outline:none
+}
+#backToLoginHome{
+  order:2;max-width:720px;margin:14px auto 0!important;width:100%;
+  border:1px solid rgba(255,255,255,.28);border-radius:10px;background:rgba(255,255,255,.12)!important;
+  color:#fff!important;font-weight:700
+}
+#loginOverlay #staffLoginSection,#loginOverlay #studentLoginSection,#loginOverlay #parentLoginSection,#loginOverlay #staffRecoverySection,#loginOverlay #setNewPasswordSection{
+  margin:18px 0 0!important;padding:0!important;border:0!important;background:transparent!important
+}
+#loginOverlay #staffLoginSection h3,#loginOverlay #studentLoginSection h3,#loginOverlay #parentLoginSection h3,#loginOverlay #staffRecoverySection h3,#loginOverlay #setNewPasswordSection h3{
+  color:#12356b!important;font-size:21px;margin:0 0 7px!important
+}
+#loginOverlay .login-card form{margin-top:18px}
+#loginOverlay .login-card label{display:block;color:#30445f;font-size:13px;margin:12px 0 5px}
+#loginOverlay .login-card input{
+  width:100%;height:48px;margin:0 0 8px;padding:12px 14px;border:1px solid #d5deea;border-radius:10px;
+  background:#fff;color:#172033;font-size:15px;outline:none;transition:border-color .15s,box-shadow .15s
+}
+#loginOverlay .login-card input:focus{border-color:#285b96;box-shadow:0 0 0 3px rgba(40,91,150,.12)}
+#loginOverlay .login-card form button[type="submit"]{
+  min-height:48px;margin-top:10px;border-radius:10px;
+  background:linear-gradient(100deg,#12356b,#1d5793);font-size:15px;font-weight:700;
+  box-shadow:0 7px 16px rgba(18,53,107,.18)
+}
+#loginOverlay .login-card form button[type="submit"]:hover{filter:brightness(1.08)}
+#loginOverlay .login-card form button:not([type="submit"]){
+  width:auto;max-width:100%;font-weight:600
+}
+#loginOverlay #loginMessage,#loginOverlay #studentLoginMessage,#loginOverlay #parentLoginMessage,
+#loginOverlay #staffRecoveryMessage,#loginOverlay #setNewPasswordMessage{margin-top:10px}
+#loginOverlay .page-footer{
+  order:3;width:100%;max-width:720px;margin:16px auto 0;padding:4px 8px;
+  color:rgba(255,255,255,.68);text-align:center;font-size:12px
+}
+#loginOverlay .notice{border-radius:10px}
+@media(max-width:560px){
+  #loginOverlay{padding:12px 12px 16px}
+  #loginOverlay .school-marquee{margin-bottom:10px}
+  #loginOverlay .login-card{padding:24px 18px;border-radius:18px}
+  .login-role-grid{grid-template-columns:1fr;gap:10px}
+  .login-role-card{min-height:88px;padding:15px 14px 14px 68px}
+  .login-role-card span{left:14px;top:17px;width:40px;height:40px}
+  #loginOverlay .login-card form button[type="submit"]{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .login-role-card{transition:none}
+  #loginOverlay .school-marquee span{animation:none;padding-left:0;white-space:normal}
+}
+
 </style>
 </head>
 <body>
