@@ -973,7 +973,7 @@ th,td{overflow-wrap:anywhere}
   <section id="dashboard" class="panel show">
 
     <h2 id="dashboardTitle">Performance Dashboard</h2>
-    <p class="hint">Live summaries calculated from student marks and attendance saved in Supabase.</p>
+    <p id="performanceLiveSummaryNote" class="hint">Live summaries calculated from student marks and attendance saved in Supabase.</p>
     <div class="stats performance-stats">
       <div class="card stat"><span class="stat-label">Class average</span><strong id="performanceAverage">—</strong><small>Completed weighted totals</small></div>
       <div class="card stat"><span class="stat-label">Students with complete marks</span><strong id="performanceCompleted">0</strong><small>All three modules entered</small></div>
@@ -1229,6 +1229,7 @@ async function showDashboard(profile) {
   const isAdmin = currentRole === 'admin';
   const isTeacher = currentRole === 'teacher';
   const isViceDirector = currentRole === 'vice_director';
+  $('performanceLiveSummaryNote').classList.toggle('hidden', isTeacher);
 
   // Reset all role-based visibility before applying the current account's permissions.
   // This prevents a previous teacher/Vice Director session from leaving panels hidden
