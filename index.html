@@ -1474,18 +1474,24 @@ function exportExamAnalysisExcel(){
   ['Below 50%',data.low],['50%–74%',data.middle],['75% or above',data.high],['Above 50%',data.above50],
   [],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']
  ];
- const details=[['No.','Student ID','Student Name','Sex','Class / Subject','Result /100','Status'],
+ const cteRows=data.rows.filter(r=>[11,12].includes(r.grade)&&r.program&&r.program!=='General');
+  const gradeDepartmentRows=[['Grade','Department','Registered','Appeared','Complete','Pending','Average','Below 50','50+']];
+  [11,12].forEach(grade=>{const group=cteRows.filter(r=>r.grade===grade),done=group.filter(r=>r.complete),avg=done.length?done.reduce((sum,r)=>sum+r.total,0)/done.length:'';gradeDepartmentRows.push(['Grade '+grade,'ALL DEPARTMENTS',group.length,group.filter(r=>r.appeared).length,done.length,group.filter(r=>r.appeared&&!r.complete).length,avg===''?'':Number(avg.toFixed(2)),done.filter(r=>r.total<50).length,done.filter(r=>r.total>=50).length]);[...new Set(group.map(r=>r.program))].sort().forEach(program=>{const dept=group.filter(r=>r.program===program),complete=dept.filter(r=>r.complete),average=complete.length?complete.reduce((sum,r)=>sum+r.total,0)/complete.length:'';gradeDepartmentRows.push(['Grade '+grade,program,dept.length,dept.filter(r=>r.appeared).length,complete.length,dept.filter(r=>r.appeared&&!r.complete).length,average===''?'':Number(average.toFixed(2)),complete.filter(r=>r.total<50).length,complete.filter(r=>r.total>=50).length]);});});
+  const details=[['No.','Student ID','Student Name','Sex','Class / Subject','Result /100','Status'],
   ...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded',r.className,r.total===null?'':Number(r.total.toFixed(2)),r.status])];
  if(window.XLSX?.utils&&typeof window.XLSX.writeFile==='function'){
   const workbook=window.XLSX.utils.book_new();
   const summarySheet=window.XLSX.utils.aoa_to_sheet(summary);
   const detailSheet=window.XLSX.utils.aoa_to_sheet(details);
+   const gradeSheet=window.XLSX.utils.aoa_to_sheet(gradeDepartmentRows);
   summarySheet['!cols']=[{wch:30},{wch:28},{wch:25},{wch:20},{wch:22}];
   detailSheet['!cols']=[{wch:8},{wch:18},{wch:32},{wch:18},{wch:48},{wch:15},{wch:18}];
+   gradeSheet['!cols']=[{wch:14},{wch:38},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14}];
   window.XLSX.utils.book_append_sheet(workbook,summarySheet,'Analysis Summary');
   window.XLSX.utils.book_append_sheet(workbook,detailSheet,'Student Results');
+   window.XLSX.utils.book_append_sheet(workbook,gradeSheet,'Grade 11-12 CTE Analysis');
   window.XLSX.writeFile(workbook,'Hidase-Lideta-Exam-Analysis.xlsx');
-  $('analysisMessage').textContent='Excel workbook (.xlsx) exported with Summary and Student Results sheets.';
+  $('analysisMessage').textContent='Excel workbook (.xlsx) exported with Summary, Student Results and Grade 11–12 CTE Analysis sheets.';
   return;
  }
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
