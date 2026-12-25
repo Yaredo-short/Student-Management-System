@@ -3635,3 +3635,38 @@ supabaseClient.auth.onAuthStateChange((event) => {
   #loginOverlay #loginHome{grid-template-columns:minmax(0,1fr)}
   #loginOverlay .login-role-card{min-height:82px}
 }
+
+
+/* Login forms: keep fields, submit and recovery actions reachable while mobile keyboard is open */
+#loginOverlay{
+  min-height:100vh;min-height:100dvh;height:auto;
+  overflow-y:auto;overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;scroll-padding-bottom:28px;
+}
+#loginOverlay>.login-card{
+  flex:0 0 auto;height:auto;min-height:0;max-height:none;
+  overflow:visible!important;padding-bottom:24px;
+}
+#loginOverlay .login-card form{
+  display:flex;flex-direction:column;gap:0;
+  width:100%;min-width:0;overflow:visible;
+}
+#loginOverlay .login-card form label,
+#loginOverlay .login-card form input,
+#loginOverlay .login-card form button,
+#loginOverlay .login-card form p{flex:0 0 auto}
+#loginOverlay .login-card form button[type="submit"]{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  width:100%;min-height:50px;margin:12px 0 8px;
+}
+#loginOverlay .login-card form button:not([type="submit"]){
+  display:inline-flex;align-self:flex-start;min-height:44px;
+}
+#loginOverlay #staffLoginSection,#loginOverlay #studentLoginSection,#loginOverlay #parentLoginSection{
+  flex:0 0 auto;min-height:0;overflow:visible!important;
+}
+@media(max-width:560px){
+  #loginOverlay{padding:10px 10px 24px;align-items:stretch}
+  #loginOverlay>.login-card{margin:0 auto 12px;padding:20px 15px 24px}
+  #loginOverlay .login-card form button:not([type="submit"]){align-self:flex-start}
+}
