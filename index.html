@@ -3364,6 +3364,7 @@ const openSeparateSessionButton = $('openSeparateSession');
 openSeparateSessionButton.addEventListener('click', () => {
   const target = new URL(window.location.href);
   target.search = '';
+  target.searchParams.set('login', separateSessionRole.value);
   target.searchParams.set('session', separateSessionRole.value);
   target.hash = '';
   window.open(target.toString(), '_blank', 'noopener,noreferrer');
