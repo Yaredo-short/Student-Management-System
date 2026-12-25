@@ -927,6 +927,16 @@ async function showDashboard(profile) {
   const isTeacher = currentRole === 'teacher';
   const isViceDirector = currentRole === 'vice_director';
 
+  // Reset all role-based visibility before applying the current account's permissions.
+  // This prevents a previous teacher/Vice Director session from leaving panels hidden
+  // when an Admin signs in later in the same browser tab.
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(button => button.classList.remove('hidden'));
+  document.querySelectorAll('#appMain > section.panel').forEach(panel => panel.classList.remove('hidden'));
+  $('staffProfileTools').classList.remove('hidden');
+  $('staffSchoolAnnouncements').classList.remove('hidden');
+  $('adminStudentTools').classList.remove('hidden');
+  $('adminParentTools').classList.remove('hidden');
+
   // Apply an explicit teacher allowlist. Hiding only selected admin tabs left
   // some management panels reachable through the dashboard navigation.
   if (isTeacher) {
