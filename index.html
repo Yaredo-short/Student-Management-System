@@ -599,6 +599,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       <h3>Student registration <span class="role-pill">Admin only</span></h3>
       <form id="studentForm" class="data-form">
         <div><label for="studentName">Student full name</label><input id="studentName" required></div>
+        <div><label for="studentSex">Sex</label><select id="studentSex"><option value="">Select sex</option><option value="M">Male</option><option value="F">Female</option></select></div>
         <div><label for="classId">Class</label><select id="classId" required><option value="">Loading classes...</option></select></div>
         <div><label for="studentId">Student ID / Code</label><input id="studentId" required></div>
         <div><label id="studentPasswordLabel" for="studentInitialPin">Initial student password</label><input id="studentInitialPin" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
@@ -879,7 +880,7 @@ function renderTeacherAssignments() {
 
 async function loadStudents() {
   const { data, error } = await supabaseClient.from('students')
-    .select('id, student_code, full_name, class_id, is_active, deactivate_on')
+    .select('id, student_code, full_name, class_id, sex, is_active, deactivate_on')
     .order('full_name');
   if (error) {
     console.error('Student loading error:', error.message);
@@ -893,6 +894,7 @@ async function loadStudents() {
       dbId: row.id,
       id: row.student_code,
       name: row.full_name,
+      sex: row.sex || null,
       grade: cls ? 'Grade ' + cls.grade : 'Unassigned',
       section: cls ? cls.section : '—',
       program: cls ? cls.program : 'General',
@@ -1763,6 +1765,7 @@ $('studentForm').addEventListener('submit', async (event) => {
   if (currentRole !== 'admin') return alert('Only administrators can register students.');
   const studentCode = $('studentId').value.trim();
   const fullName = $('studentName').value.trim();
+  const sex = $('studentSex').value || null;
   const classId = $('classId').value;
   const initialPassword = $('studentInitialPin').value;
   if (!fullName || !classId) return alert('Enter the student name and select a class.');
@@ -1786,7 +1789,8 @@ $('studentForm').addEventListener('submit', async (event) => {
       if (!accountResult?.ok) throw new Error(accountResult?.message || 'Student account update failed.');
       const { error: detailsError } = await supabaseClient.from('students').update({
         full_name: fullName,
-        class_id: classId
+        class_id: classId,
+        sex
       }).eq('id', editingStudentDbId);
       if (detailsError) throw detailsError;
       $('studentFormMessage').textContent = initialPassword
@@ -1797,7 +1801,8 @@ $('studentForm').addEventListener('submit', async (event) => {
       const { error } = await supabaseClient.from('students').insert({
         student_code: studentCode,
         full_name: fullName,
-        class_id: classId
+        class_id: classId,
+        sex
       });
       if (error) throw error;
       const { data: passwordResult, error: passwordError } = await supabaseClient.rpc('student_portal_set_password', {
