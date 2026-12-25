@@ -1251,7 +1251,7 @@ async function showDashboard(profile) {
   // Apply an explicit teacher allowlist. Hiding only selected admin tabs left
   // some management panels reachable through the dashboard navigation.
   if (isTeacher) {
-    const teacherTabs = new Set(['dashboard','students','attendance','marks','examManagement']);
+    const teacherTabs = new Set(['dashboard','students','attendance','marks','examManagement','examAnalysis']);
     document.querySelectorAll('nav.tabs button[data-tab]').forEach(button => {
       button.classList.toggle('hidden', !teacherTabs.has(button.dataset.tab));
     });
@@ -1838,7 +1838,7 @@ function initExamAnalysisFilters(){
  const classSelect=$('analysisClass'),yearSelect=$('analysisYear'),semesterSelect=$('analysisSemester');
  if(!classSelect||!yearSelect||!semesterSelect)return;
  const previousClass=classSelect.value,previousYear=yearSelect.value,previousSemester=semesterSelect.value;
- const analysisClasses=currentRole==='vice_director'?classes.filter(cls=>[11,12].includes(Number(cls.grade))&&cls.program&&cls.program!=='General'):classes;
+ const analysisClasses=currentRole==='teacher'?classes.filter(cls=>teacherAssignments.some(a=>a.class_id===cls.id&&a.teacher_id===currentProfile?.id)):currentRole==='vice_director'?classes.filter(cls=>[11,12].includes(Number(cls.grade))&&cls.program&&cls.program!=='General'):classes;
  classSelect.innerHTML='<option value="">All classes / subjects</option>'+analysisClasses.map(cls=>'<option value="'+esc(cls.id)+'">'+esc(classLabel(cls))+'</option>').join('');
  const years=[...new Set(marks.map(m=>m.academicYear).filter(Boolean))].sort();
  const semesters=[...new Set(marks.map(m=>Number(m.semester)).filter(Number.isFinite))].sort((a,b)=>a-b);
@@ -1851,8 +1851,9 @@ function initExamAnalysisFilters(){
 function buildExamAnalysis(){
  if(!['admin','teacher','vice_director'].includes(currentRole))return null;
  const classId=$('analysisClass').value,year=$('analysisYear').value,semester=$('analysisSemester').value;
- const scope=students.filter(s=>(!classId||s.classId===classId)&&(currentRole!=='vice_director'||([11,12].includes(Number(classes.find(c=>c.id===s.classId)?.grade))&&classes.find(c=>c.id===s.classId)?.program&&classes.find(c=>c.id===s.classId)?.program!=='General')));
- const selectedMarks=marks.filter(m=>(!classId||m.classId===classId)&&(!year||m.academicYear===year)&&(!semester||Number(m.semester)===Number(semester)));
+ const allowedTeacherClassIds=currentRole==='teacher'?new Set(teacherAssignments.filter(a=>a.teacher_id===currentProfile?.id).map(a=>a.class_id)):null;
+ const scope=students.filter(s=>(!classId||s.classId===classId)&&(currentRole!=='teacher'||allowedTeacherClassIds.has(s.classId))&&(currentRole!=='vice_director'||([11,12].includes(Number(classes.find(c=>c.id===s.classId)?.grade))&&classes.find(c=>c.id===s.classId)?.program&&classes.find(c=>c.id===s.classId)?.program!=='General')));
+ const selectedMarks=marks.filter(m=>(!classId||m.classId===classId)&&(currentRole!=='teacher'||allowedTeacherClassIds.has(m.classId))&&(!year||m.academicYear===year)&&(!semester||Number(m.semester)===Number(semester)));
  const markFor=(st)=>selectedMarks.filter(m=>m.studentDbId===st.dbId).sort((a,b)=>(b.academicYear||'').localeCompare(a.academicYear||'')||Number(b.semester)-Number(a.semester))[0]||null;
  const rows=scope.map(st=>{
    const rec=markFor(st),cls=classes.find(c=>c.id===st.classId),weights=weightsForClass(cls),count=weights.length||3;
