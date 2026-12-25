@@ -1280,11 +1280,15 @@ document.querySelectorAll('[data-tab]').forEach((button) => {
 function initExamAnalysisFilters(){
  const classSelect=$('analysisClass'),yearSelect=$('analysisYear'),semesterSelect=$('analysisSemester');
  if(!classSelect||!yearSelect||!semesterSelect)return;
+ const previousClass=classSelect.value,previousYear=yearSelect.value,previousSemester=semesterSelect.value;
  classSelect.innerHTML='<option value="">All classes / subjects</option>'+classes.map(cls=>'<option value="'+esc(cls.id)+'">'+esc(classLabel(cls))+'</option>').join('');
  const years=[...new Set(marks.map(m=>m.academicYear).filter(Boolean))].sort();
  const semesters=[...new Set(marks.map(m=>Number(m.semester)).filter(Number.isFinite))].sort((a,b)=>a-b);
  yearSelect.innerHTML='<option value="">All years</option>'+years.map(y=>'<option value="'+esc(y)+'">'+esc(y)+'</option>').join('');
  semesterSelect.innerHTML='<option value="">All semesters</option>'+semesters.map(s=>'<option value="'+s+'">Semester '+s+'</option>').join('');
+ if(Array.from(classSelect.options).some(o=>o.value===previousClass))classSelect.value=previousClass;
+ if(Array.from(yearSelect.options).some(o=>o.value===previousYear))yearSelect.value=previousYear;
+ if(Array.from(semesterSelect.options).some(o=>o.value===previousSemester))semesterSelect.value=previousSemester;
 }
 function buildExamAnalysis(){
  if(!['admin','teacher'].includes(currentRole))return null;
