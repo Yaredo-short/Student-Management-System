@@ -1042,14 +1042,21 @@ th,td{overflow-wrap:anywhere}
   </section>
 
   <section id="attendance" class="panel">
-    <h2>Daily attendance</h2><p class="hint">Choose a student and mark Present, Absent, Late, or Excused.</p>
-    <form id="attendanceForm" class="data-form">
-      <div><label for="attendanceStudent">Student</label><select id="attendanceStudent" required></select></div>
+    <h2>Bulk daily attendance</h2>
+    <p class="hint">Select a class and date, mark attendance for the whole class, then save all students together.</p>
+    <div class="data-form">
+      <div><label for="attendanceClass">Class</label><select id="attendanceClass" required></select></div>
       <div><label for="attendanceDate">Date</label><input id="attendanceDate" type="date" required></div>
-      <div><label for="attendanceStatus">Status</label><select id="attendanceStatus"><option>Present</option><option>Absent</option><option>Late</option><option>Excused</option></select></div>
-      <div style="align-self:end"><button type="submit">Save attendance</button></div>
-    </form>
-    <div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Student</th><th>Status</th></tr></thead><tbody id="attendanceRows"></tbody></table></div>
+    </div>
+    <div class="toolbar" style="margin:8px 0 12px">
+      <button id="attendanceAllPresent" type="button">Mark all Present</button>
+      <button id="attendanceAllAbsent" type="button" style="background:#b42318">Mark all Absent</button>
+      <button id="saveBulkAttendance" type="button">Save all attendance</button>
+    </div>
+    <p id="bulkAttendanceMessage" class="hint" aria-live="polite"></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Student ID</th><th>Student name</th><th>Attendance status</th></tr></thead><tbody id="attendanceBulkRows"><tr><td colspan="4" class="empty">Select a class to load students.</td></tr></tbody></table></div>
+    <h3>Saved attendance records</h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Student</th><th>Status</th><th>Action</th></tr></thead><tbody id="attendanceRows"></tbody></table></div>
   </section>
 
   <section id="marks" class="panel">
@@ -1711,12 +1718,16 @@ function render() {
   const options = students.filter(student => student.isActive).map((student) =>
     '<option value="' + esc(student.id) + '">' + esc(student.name) + ' · ' + esc(student.id) + '</option>'
   ).join('');
-  $('attendanceStudent').innerHTML = options || '<option value="">No students available</option>';
   $('marksStudent').innerHTML = options || '<option value="">No students available</option>';
   const selectedBulkClass = $('bulkMarksClass').value;
   $('bulkMarksClass').innerHTML = '<option value="">Select a class</option>' +
     classes.map(cls => '<option value="' + esc(cls.id) + '">' + esc(classLabel(cls)) + '</option>').join('');
   $('bulkMarksClass').value = selectedBulkClass;
+  const previousAttendanceClass=$('attendanceClass').value;
+  const availableAttendanceClasses=currentRole==='admin'?classes:classes.filter(cls=>teacherAssignments.some(a=>a.teacher_id===currentProfile?.id&&a.class_id===cls.id));
+  $('attendanceClass').innerHTML='<option value="">Select a class</option>'+availableAttendanceClasses.map(cls=>'<option value="'+esc(cls.id)+'">'+esc(classLabel(cls))+'</option>').join('');
+  $('attendanceClass').value=availableAttendanceClasses.some(cls=>cls.id===previousAttendanceClass)?previousAttendanceClass:(availableAttendanceClasses.length===1?availableAttendanceClasses[0].id:'');
+  renderAttendanceRoster();
   renderBulkMarks();
   $('attendanceRows').innerHTML = attendance.length
     ? attendance.map((record, index) =>
@@ -2708,19 +2719,48 @@ $('teacherAssignmentRows').addEventListener('click', async (event) => {
 });
 
 $('attendanceDate').value = new Date().toISOString().slice(0, 10);
-$('attendanceForm').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!['admin', 'teacher'].includes(currentRole)) return alert('Please sign in first.');
-  const student = students.find((item) => item.id === $('attendanceStudent').value);
-  if (!student) return alert('Register a student first.');
-  const { error } = await supabaseClient.from('attendance_records').upsert({
-    student_id: student.dbId,
-    attendance_date: $('attendanceDate').value,
-    status: $('attendanceStatus').value,
-    marked_by: currentProfile.id
-  }, { onConflict: 'student_id,attendance_date' });
-  if (error) { alert('Could not save attendance to Supabase: ' + error.message); return; }
-  await loadAttendance(); render(); alert('Attendance saved to Supabase.');
+function attendanceStudentsForSelectedClass() {
+  const classId = $('attendanceClass').value;
+  if (!classId) return [];
+  const allowed = currentRole === 'admin' ? true : teacherAssignments.some(a => a.teacher_id === currentProfile?.id && a.class_id === classId);
+  if (!allowed) return [];
+  return students.filter(st => st.isActive && st.classId === classId).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function renderAttendanceRoster() {
+  const classId = $('attendanceClass').value, date = $('attendanceDate').value;
+  const roster = attendanceStudentsForSelectedClass();
+  if (!classId) { $('attendanceBulkRows').innerHTML='<tr><td colspan="4" class="empty">Select a class to load students.</td></tr>'; return; }
+  if (!roster.length) { $('attendanceBulkRows').innerHTML='<tr><td colspan="4" class="empty">No active students in this class, or this class is not assigned to your account.</td></tr>'; return; }
+  $('attendanceBulkRows').innerHTML = roster.map((st,i) => {
+    const saved = attendance.find(r=>r.studentId===st.id && r.date===date);
+    const status = saved?.status || 'Present';
+    return '<tr><td>'+(i+1)+'</td><td>'+esc(st.id)+'</td><td>'+esc(st.name)+'</td><td><select class="bulk-attendance-status" data-student-id="'+esc(st.dbId)+'"><option '+(status==='Present'?'selected':'')+'>Present</option><option '+(status==='Absent'?'selected':'')+'>Absent</option><option '+(status==='Late'?'selected':'')+'>Late</option><option '+(status==='Excused'?'selected':'')+'>Excused</option></select></td></tr>';
+  }).join('');
+}
+function setBulkAttendanceStatus(status) {
+  document.querySelectorAll('#attendanceBulkRows .bulk-attendance-status').forEach(select=>select.value=status);
+}
+$('attendanceClass').addEventListener('change',renderAttendanceRoster);
+$('attendanceDate').addEventListener('change',renderAttendanceRoster);
+$('attendanceAllPresent').addEventListener('click',()=>setBulkAttendanceStatus('Present'));
+$('attendanceAllAbsent').addEventListener('click',()=>setBulkAttendanceStatus('Absent'));
+$('saveBulkAttendance').addEventListener('click',async()=>{
+  if (!['admin','teacher'].includes(currentRole)) return alert('Please sign in first.');
+  const classId=$('attendanceClass').value, date=$('attendanceDate').value;
+  const roster=attendanceStudentsForSelectedClass();
+  if(!classId||!date||!roster.length) return alert('Select an assigned class and date first.');
+  const rows=[...document.querySelectorAll('#attendanceBulkRows .bulk-attendance-status')].map(el=>({student_id:el.dataset.studentId,attendance_date:date,status:el.value,marked_by:currentProfile.id}));
+  if(rows.length!==roster.length) return alert('Attendance list is incomplete. Reload the class and try again.');
+  const button=$('saveBulkAttendance'); button.disabled=true; button.textContent='Saving...';
+  $('bulkAttendanceMessage').textContent='';
+  try {
+    const {error}=await supabaseClient.from('attendance_records').upsert(rows,{onConflict:'student_id,attendance_date'});
+    if(error) throw error;
+    await loadAttendance(); render(); renderAttendanceRoster();
+    $('bulkAttendanceMessage').textContent='Saved attendance for '+rows.length+' students to Supabase.';
+  } catch(error) {
+    $('bulkAttendanceMessage').textContent='Could not save bulk attendance: '+error.message;
+  } finally {button.disabled=false;button.textContent='Save all attendance';}
 });
 $('attendanceRows').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-remove-attendance]');
