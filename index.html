@@ -600,8 +600,9 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       <h3>Student registration <span class="role-pill">Admin only</span></h3>
       <form id="studentForm" class="data-form">
         <div><label for="studentName">Student full name</label><input id="studentName" required></div>
+        <div><label for="classId">Grade / Class</label><select id="classId" required><option value="">Loading classes...</option></select></div>
         <div><label for="studentSex">Sex</label><select id="studentSex"><option value="">Select sex</option><option value="M">Male</option><option value="F">Female</option></select></div>
-        <div><label for="classId">Class</label><select id="classId" required><option value="">Loading classes...</option></select></div>
+        <div><label for="studentAge">Age</label><input id="studentAge" type="number" min="1" max="100" step="1" placeholder="Student age"></div>
         <div><label for="studentId">Student ID / Code</label><input id="studentId" required></div>
         <div><label id="studentPasswordLabel" for="studentInitialPin">Initial student password</label><input id="studentInitialPin" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
         <div style="align-self:end"><button id="addStudentButton" type="submit">Add student</button></div>
@@ -627,7 +628,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
     <input id="studentSearch" placeholder="Search by name, student ID, grade or section">
     <label for="studentClassFilter">Filter by class</label><select id="studentClassFilter"><option value="">All classes</option></select>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>Avatar</th><th>Student ID</th><th>Name</th><th>Grade</th><th>Section</th><th>Status</th><th id="studentActionHeading">Action</th></tr></thead>
+      <thead><tr><th>Avatar</th><th>Student ID</th><th>Name</th><th>Grade</th><th>Sex</th><th>Age</th><th>Section</th><th>Status</th><th id="studentActionHeading">Action</th></tr></thead>
       <tbody id="studentRows"></tbody>
     </table></div>
     <p id="studentCountHint" class="hint"></p>
@@ -912,7 +913,7 @@ function renderTeacherAssignments() {
 
 async function loadStudents() {
   const { data, error } = await supabaseClient.from('students')
-    .select('id, student_code, full_name, class_id, sex, is_active, deactivate_on')
+    .select('id, student_code, full_name, class_id, sex, age, is_active, deactivate_on')
     .order('full_name');
   if (error) {
     console.error('Student loading error:', error.message);
@@ -927,6 +928,7 @@ async function loadStudents() {
       id: row.student_code,
       name: row.full_name,
       sex: row.sex || null,
+      age: row.age == null ? null : Number(row.age),
       grade: cls ? 'Grade ' + cls.grade : 'Unassigned',
       section: cls ? cls.section : '—',
       program: cls ? cls.program : 'General',
@@ -1156,7 +1158,7 @@ function render() {
   const classFilter = $('studentClassFilter').value;
   const visibleStudents = students.filter((student) =>
     (!classFilter || student.classId === classFilter) &&
-    [student.id, student.name, student.grade, student.section]
+    [student.id, student.name, student.grade, student.sex, student.age, student.section]
       .some((value) => String(value).toLowerCase().includes(query))
   );
   const previousClassFilter = $('studentClassFilter').value;
@@ -1170,10 +1172,10 @@ function render() {
           ? '<button type="button" data-toggle-student="' + esc(student.dbId) + '" data-next-active="' + (!student.isActive) + '">' + (student.isActive ? 'Deactivate' : 'Activate') + '</button> <button type="button" data-edit-student="' + esc(student.dbId) + '">Edit</button> <button class="danger" type="button" data-remove-student="' + esc(student.dbId) + '">Remove</button>'
           : '<span class="hint">View only</span>';
         return '<tr><td><span class="student-emoji" aria-label="Student avatar">' + studentEmoji(student.id) + '</span></td><td>' + esc(student.id) + '</td><td>' + esc(student.name) +
-          '</td><td>' + esc(student.grade) + '</td><td>' + esc(student.section) +
+          '</td><td>' + esc(student.grade) + '</td><td>' + esc(student.sex === 'M' ? 'Male' : student.sex === 'F' ? 'Female' : '—') + '</td><td>' + esc(student.age == null ? '—' : student.age) + '</td><td>' + esc(student.section) +
           '</td><td>' + status + '</td><td>' + action + '</td></tr>';
       }).join('')
-    : '<tr><td colspan="7" class="empty">No students found.</td></tr>';
+    : '<tr><td colspan="9" class="empty">No students found.</td></tr>';
   $('studentCountHint').textContent = students.length + ' student record(s) loaded from Supabase.';
   const options = students.filter(student => student.isActive).map((student) =>
     '<option value="' + esc(student.id) + '">' + esc(student.name) + ' · ' + esc(student.id) + '</option>'
@@ -1896,7 +1898,10 @@ $('studentForm').addEventListener('submit', async (event) => {
   const studentCode = $('studentId').value.trim();
   const fullName = $('studentName').value.trim();
   const sex = $('studentSex').value || null;
+  const ageInput = $('studentAge').value.trim();
+  const age = ageInput === '' ? null : Number(ageInput);
   const classId = $('classId').value;
+  if (age !== null && (!Number.isInteger(age) || age < 1 || age > 100)) return alert('Enter a valid age from 1 to 100.');
   const initialPassword = $('studentInitialPin').value;
   if (!fullName || !classId) return alert('Enter the student name and select a class.');
   if (!editingStudentDbId && (!studentCode || initialPassword.length < 8 || initialPassword.length > 72)) return alert('Enter a student ID and an initial password of 8–72 characters.');
@@ -1920,7 +1925,8 @@ $('studentForm').addEventListener('submit', async (event) => {
       const { error: detailsError } = await supabaseClient.from('students').update({
         full_name: fullName,
         class_id: classId,
-        sex
+        sex,
+        age
       }).eq('id', editingStudentDbId);
       if (detailsError) throw detailsError;
       $('studentFormMessage').textContent = initialPassword
@@ -1932,7 +1938,8 @@ $('studentForm').addEventListener('submit', async (event) => {
         student_code: studentCode,
         full_name: fullName,
         class_id: classId,
-        sex
+        sex,
+        age
       });
       if (error) throw error;
       const { data: passwordResult, error: passwordError } = await supabaseClient.rpc('student_portal_set_password', {
@@ -2061,6 +2068,7 @@ $('studentRows').addEventListener('click', async (event) => {
     editingStudentDbId = student.dbId;
     $('studentName').value = student.name;
     $('studentSex').value = student.sex || '';
+    $('studentAge').value = student.age == null ? '' : String(student.age);
     $('studentId').value = student.id;
     $('studentId').disabled = false;
     $('classId').value = student.classId || '';
