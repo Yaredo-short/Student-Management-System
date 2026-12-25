@@ -1930,6 +1930,7 @@ $('studentRows').addEventListener('click', async (event) => {
     if (!student) return;
     editingStudentDbId = student.dbId;
     $('studentName').value = student.name;
+    $('studentSex').value = student.sex || '';
     $('studentId').value = student.id;
     $('studentId').disabled = false;
     $('classId').value = student.classId || '';
