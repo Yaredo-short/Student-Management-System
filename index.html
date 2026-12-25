@@ -671,7 +671,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
 
   <section id="examAnalysis" class="panel">
     <h2>Examination Result Analysis</h2>
-    <p class="hint">Live analysis from saved Supabase marks. Incomplete results remain pending and are not treated as zero.</p>
+    <p class="hint">Live analysis from saved Supabase marks. Incomplete results remain pending and are not treated as zero. Students without a recorded sex appear as “Not recorded”; update their registration details to complete the gender breakdown. When all years or semesters are selected, the latest available result per student is shown.</p>
     <div class="data-form">
       <div><label for="analysisClass">Class / Subject</label><select id="analysisClass"><option value="">All classes</option></select></div>
       <div><label for="analysisYear">Academic year</label><select id="analysisYear"><option value="">All years</option></select></div>
@@ -685,7 +685,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       <div class="card stat"><span class="stat-label">Class average</span><strong id="analysisAverage">—</strong><small>Completed weighted totals only</small></div>
     </div>
     <div class="stats performance-stats">
-      <div class="card stat"><span class="stat-label">49% or below</span><strong id="analysisLow">0</strong></div>
+      <div class="card stat"><span class="stat-label">Below 50%</span><strong id="analysisLow">0</strong></div>
       <div class="card stat"><span class="stat-label">50%–74%</span><strong id="analysisMiddle">0</strong></div>
       <div class="card stat"><span class="stat-label">75% or above</span><strong id="analysisHigh">0</strong></div>
       <div class="card stat"><span class="stat-label">Above 50%</span><strong id="analysisAbove50">0</strong><small id="analysisAbove50Pct">0%</small></div>
@@ -1307,7 +1307,7 @@ function buildExamAnalysis(){
  }).sort((a,b)=>a.name.localeCompare(b.name));
  const appeared=rows.filter(r=>r.appeared),complete=rows.filter(r=>r.complete),totals=complete.map(r=>r.total);
  const countSex=list=>({male:list.filter(r=>r.sex==='M').length,female:list.filter(r=>r.sex==='F').length,unknown:list.filter(r=>!['M','F'].includes(r.sex)).length});
- return {rows,registered:rows.length,appeared:appeared.length,complete:complete.length,pending:rows.filter(r=>r.appeared&&!r.complete).length,registeredSex:countSex(rows),appearedSex:countSex(appeared),average:totals.length?totals.reduce((a,b)=>a+b,0)/totals.length:null,low:complete.filter(r=>r.total<=49).length,middle:complete.filter(r=>r.total>=50&&r.total<75).length,high:complete.filter(r=>r.total>=75).length,above50:complete.filter(r=>r.total>50).length};
+ return {rows,registered:rows.length,appeared:appeared.length,complete:complete.length,pending:rows.filter(r=>r.appeared&&!r.complete).length,registeredSex:countSex(rows),appearedSex:countSex(appeared),average:totals.length?totals.reduce((a,b)=>a+b,0)/totals.length:null,low:complete.filter(r=>r.total<50).length,middle:complete.filter(r=>r.total>=50&&r.total<75).length,high:complete.filter(r=>r.total>=75).length,above50:complete.filter(r=>r.total>50).length};
 }
 function renderExamAnalysis(){
  initExamAnalysisFilters();
@@ -1325,7 +1325,7 @@ function renderExamAnalysis(){
 function exportExamAnalysisCsv(){
  const data=renderExamAnalysis();if(!data)return;
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=[['Hidase Lideta Secondary School'],['Examination Result Analysis'],['Class filter',$('analysisClass').selectedOptions[0]?.text||'All classes'],['Academic year',$('analysisYear').value||'All years'],['Semester',$('analysisSemester').value||'All semesters'],[],['Registered',data.registered,'Appeared',data.appeared,'Complete',data.complete,'Pending',data.pending],['Male registered',data.registeredSex.male,'Female registered',data.registeredSex.female,'Sex not recorded',data.registeredSex.unknown],['Class average',data.average===null?'':data.average.toFixed(2)],['49% or below',data.low,'50–74%',data.middle,'75% or above',data.high,'Above 50%',data.above50],[],['No.','Student ID','Student Name','Sex','Class','Result /100','Status'],...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex,r.className,r.total===null?'':r.total.toFixed(2),r.status]),[],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']];
+ const rows=[['Hidase Lideta Secondary School'],['Examination Result Analysis'],['Class filter',$('analysisClass').selectedOptions[0]?.text||'All classes'],['Academic year',$('analysisYear').value||'All years'],['Semester',$('analysisSemester').value||'All semesters'],[],['Registered',data.registered,'Appeared',data.appeared,'Complete',data.complete,'Pending',data.pending],['Male registered',data.registeredSex.male,'Female registered',data.registeredSex.female,'Sex not recorded',data.registeredSex.unknown],['Class average',data.average===null?'':data.average.toFixed(2)],['Below 50%',data.low,'50–74%',data.middle,'75% or above',data.high,'Above 50%',data.above50],[],['No.','Student ID','Student Name','Sex','Class','Result /100','Status'],...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex,r.className,r.total===null?'':r.total.toFixed(2),r.status]),[],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']];
  const csv='\ufeff'+rows.map(row=>row.map(quote).join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Hidase-Lideta-Exam-Analysis.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
  $('analysisMessage').textContent='Excel-compatible CSV exported. Open it in Microsoft Excel.';
