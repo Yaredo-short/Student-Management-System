@@ -1093,6 +1093,16 @@ th,td{overflow-wrap:anywhere}
       <div><label for="analysisSemester">Semester</label><select id="analysisSemester"><option value="">All semesters</option></select></div>
       <div style="align-self:end"><button id="refreshExamAnalysis" type="button">Refresh analysis</button></div>
     </div>
+    <div id="analysisReportHeading" style="margin:14px 0;padding:14px;border:1px solid #cbd5e1;background:#fff;text-align:center">
+      <h2 style="margin:0 0 8px">1st Semester Exam Result Analysis</h2>
+      <div id="analysisReportSchool" style="font-weight:700">Hidase Lideta General Secondary School</div>
+      <div id="analysisReportClass" style="margin-top:5px">Class: All assigned classes</div>
+      <div style="display:flex;justify-content:space-around;gap:12px;flex-wrap:wrap;margin-top:8px;text-align:left">
+        <span>Teacher: <b id="analysisReportTeacher">Assigned teacher</b></span>
+        <span>Subject: <b id="analysisReportSubject">Assigned subject</b></span>
+        <span>A/year: <b id="analysisReportYear">2019 E.C.</b></span>
+      </div>
+    </div>
     <div class="stats performance-stats" id="analysisStats">
       <div class="card stat"><span class="stat-label">Registered</span><strong id="analysisRegistered">0</strong><small id="analysisGenderRegistered">Male 0 · Female 0 · Not recorded 0</small></div>
       <div class="card stat"><span class="stat-label">Appeared (any mark)</span><strong id="analysisAppeared">0</strong><small id="analysisGenderAppeared">Male 0 · Female 0</small></div>
@@ -1868,9 +1878,39 @@ function buildExamAnalysis(){
  const countSex=list=>({male:list.filter(r=>r.sex==='M').length,female:list.filter(r=>r.sex==='F').length,unknown:list.filter(r=>!['M','F'].includes(r.sex)).length});
  return {rows,registered:rows.length,appeared:appeared.length,complete:complete.length,pending:rows.filter(r=>r.appeared&&!r.complete).length,registeredSex:countSex(rows),appearedSex:countSex(appeared),average:totals.length?totals.reduce((a,b)=>a+b,0)/totals.length:null,low:complete.filter(r=>r.total<50).length,middle:complete.filter(r=>r.total>=50&&r.total<75).length,high:complete.filter(r=>r.total>=75).length,above50:complete.filter(r=>r.total>50).length};
 }
+function analysisReportMetadata(){
+ const classId=$('analysisClass').value;
+ const selectedClass=classes.find(c=>c.id===classId);
+ const relevantAssignments=teacherAssignments.filter(a=>(!classId||a.class_id===classId)&&(currentRole!=='teacher'||a.teacher_id===currentProfile?.id));
+ const teacherNames=currentRole==='teacher'
+   ? [currentProfile?.full_name||'Assigned teacher']
+   : [...new Set(relevantAssignments.map(a=>teacherProfiles.find(p=>p.id===a.teacher_id)?.full_name).filter(Boolean))];
+ const subjects=selectedClass
+   ? [selectedClass.program&&selectedClass.program!=='General'?selectedClass.program:'—']
+   : [...new Set(relevantAssignments.map(a=>classes.find(c=>c.id===a.class_id)?.program).filter(p=>p&&p!=='General'))];
+ return {
+  className:selectedClass?classLabel(selectedClass):(currentRole==='teacher'?'All assigned classes':'All classes'),
+  teacherName:teacherNames.length?teacherNames.join(', '):(currentRole==='teacher'?(currentProfile?.full_name||'Assigned teacher'):'Not assigned'),
+  subject:subjects.length?subjects.join(', '):'—',
+  year:$('analysisYear').value||'2019 E.C.',
+  semester:$('analysisSemester').value||'1'
+ };
+}
+function updateAnalysisReportHeading(){
+ const meta=analysisReportMetadata();
+ $('analysisReportSchool').textContent='Hidase Lideta General Secondary School';
+ $('analysisReportClass').textContent='Class: '+meta.className;
+ $('analysisReportTeacher').textContent=meta.teacherName;
+ $('analysisReportSubject').textContent=meta.subject;
+ $('analysisReportYear').textContent=meta.year;
+ const title=$('analysisReportHeading').querySelector('h2');
+ if(title)title.textContent=(meta.semester==='1'?'1st':meta.semester==='2'?'2nd':'Selected')+' Semester Exam Result Analysis';
+ return meta;
+}
 function renderExamAnalysis(){
  initExamAnalysisFilters();
  const data=buildExamAnalysis();if(!data)return;
+ updateAnalysisReportHeading();
  const set=(id,value)=>$(id).textContent=value;
  const cteRows=data.rows.filter(r=>[11,12].includes(r.grade)&&r.program&&r.program!=='General');
  const summarize=list=>{const done=list.filter(r=>r.complete),sum=done.reduce((a,r)=>a+r.total,0);return {registered:list.length,appeared:list.filter(r=>r.appeared).length,complete:done.length,pending:list.filter(r=>r.appeared&&!r.complete).length,average:done.length?sum/done.length:null,below:done.filter(r=>r.total<50).length,pass:done.filter(r=>r.total>=50).length};};
@@ -1891,9 +1931,11 @@ function exportExamAnalysisExcel(){
  const className=$('analysisClass').selectedOptions[0]?.text||'All classes';
  const year=$('analysisYear').value||'All years';
  const semester=$('analysisSemester').value||'All semesters';
+ const meta=analysisReportMetadata();
  const summary=[
-  ['Hidase Lideta Secondary School'],['Examination Result Analysis'],
-  ['Class / Subject',className],['Academic year',year],['Semester',semester],[],
+  ['1st Semester Exam Result Analysis'],['Hidase Lideta General Secondary School'],
+  ['Class',meta.className],['Teacher',meta.teacherName],['Subject',meta.subject],
+  ['A/year',year||'2019 E.C.'],['Semester',semester||'1'],[],
   ['Registered',data.registered],['Appeared',data.appeared],['Complete results',data.complete],['Pending',data.pending],
   ['Male registered',data.registeredSex.male],['Female registered',data.registeredSex.female],['Sex not recorded',data.registeredSex.unknown],
   ['Male appeared',data.appearedSex.male],['Female appeared',data.appearedSex.female],['Appeared sex not recorded',data.appearedSex.unknown],
@@ -1931,6 +1973,8 @@ function exportExamAnalysisPdf(){
  renderExamAnalysis();
  const content=$('examAnalysis').cloneNode(true);
  content.querySelectorAll('select,button,.toolbar').forEach(el=>el.remove());
+ const reportHeading=content.querySelector('#analysisReportHeading');
+ if(reportHeading){reportHeading.style.display='block';reportHeading.style.border='1px solid #333';reportHeading.style.padding='12px';}
  const w=window.open('','_blank');if(!w){$('analysisMessage').textContent='Allow pop-ups, then choose Save as PDF in the print window.';return;}
  w.document.write('<!doctype html><html><head><title>Examination Result Analysis</title><style>body{font:12px Arial;padding:20px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left}.stats{display:flex;flex-wrap:wrap;gap:10px}.card{border:1px solid #aaa;padding:8px;min-width:130px}.report-signatures{display:flex;justify-content:space-around;margin-top:60px}.report-signatures span{display:block;width:150px;height:25px;border-bottom:1px solid #333}</style></head><body>'+content.innerHTML+'</body></html>');
  w.document.close();w.focus();setTimeout(()=>{w.print();},500);
