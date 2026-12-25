@@ -928,9 +928,7 @@ async function showDashboard(profile) {
   await loadClasses();
   if (isViceDirector) { document.querySelectorAll('#appMain > section.panel').forEach(panel => panel.classList.toggle('hidden', panel.id !== 'examAnalysis')); document.querySelector('[data-tab="examAnalysis"]')?.click(); }
   $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(cls => '<option value="'+esc(cls.id)+'">Grade '+cls.grade+' · '+esc(cls.section)+'</option>').join('');
-  await loadTeacherAssignments();
-  populateExamClassOptions();
-  await loadStaffExams();
+  if (!isViceDirector) { await loadTeacherAssignments(); populateExamClassOptions(); await loadStaffExams(); }
   if (isAdmin) {
     const dueResult = await supabaseClient.rpc('admin_process_due_student_deactivations');
     if (dueResult.error) console.warn('Scheduled deactivation processing:', dueResult.error.message);
@@ -942,7 +940,7 @@ async function showDashboard(profile) {
     await loadAccountManagement();
     await loadActivityLogs();
   }
-  await loadAttendance();
+  if (!isViceDirector) await loadAttendance();
   await loadMarks();
   await loadPublicSchoolAnnouncements('staffSchoolAnnouncementsRows');
   if (isAdmin) await loadAdminSchoolAnnouncements();
