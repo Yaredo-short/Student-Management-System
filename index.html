@@ -691,7 +691,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
       <div class="card stat"><span class="stat-label">Above 50%</span><strong id="analysisAbove50">0</strong><small id="analysisAbove50Pct">0%</small></div>
     </div>
     <div class="toolbar" style="margin:14px 0;flex-wrap:wrap">
-      <button id="analysisExportCsv" type="button">Export Excel-compatible CSV</button>
+      <button id="analysisExportExcel" type="button">Export Excel (.xlsx)</button>
       <button id="analysisExportPdf" type="button" style="background:#b42318">Print / Save PDF</button>
       <span id="analysisMessage" class="hint" aria-live="polite"></span>
     </div>
@@ -716,6 +716,7 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
 
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 'use strict';
@@ -1322,13 +1323,40 @@ function renderExamAnalysis(){
  $('analysisMessage').textContent='Updated from '+data.rows.length+' registered student record(s). Categories use completed weighted totals only.';
  return data;
 }
-function exportExamAnalysisCsv(){
+function exportExamAnalysisExcel(){
  const data=renderExamAnalysis();if(!data)return;
+ const className=$('analysisClass').selectedOptions[0]?.text||'All classes';
+ const year=$('analysisYear').value||'All years';
+ const semester=$('analysisSemester').value||'All semesters';
+ const summary=[
+  ['Hidase Lideta Secondary School'],['Examination Result Analysis'],
+  ['Class / Subject',className],['Academic year',year],['Semester',semester],[],
+  ['Registered',data.registered],['Appeared',data.appeared],['Complete results',data.complete],['Pending',data.pending],
+  ['Male registered',data.registeredSex.male],['Female registered',data.registeredSex.female],['Sex not recorded',data.registeredSex.unknown],
+  ['Male appeared',data.appearedSex.male],['Female appeared',data.appearedSex.female],['Appeared sex not recorded',data.appearedSex.unknown],
+  ['Class average',data.average===null?'':Number(data.average.toFixed(2))],
+  ['Below 50%',data.low],['50%–74%',data.middle],['75% or above',data.high],['Above 50%',data.above50],
+  [],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']
+ ];
+ const details=[['No.','Student ID','Student Name','Sex','Class / Subject','Result /100','Status'],
+  ...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded',r.className,r.total===null?'':Number(r.total.toFixed(2)),r.status])];
+ if(window.XLSX?.utils&&typeof window.XLSX.writeFile==='function'){
+  const workbook=window.XLSX.utils.book_new();
+  const summarySheet=window.XLSX.utils.aoa_to_sheet(summary);
+  const detailSheet=window.XLSX.utils.aoa_to_sheet(details);
+  summarySheet['!cols']=[{wch:30},{wch:28},{wch:25},{wch:20},{wch:22}];
+  detailSheet['!cols']=[{wch:8},{wch:18},{wch:32},{wch:18},{wch:48},{wch:15},{wch:18}];
+  window.XLSX.utils.book_append_sheet(workbook,summarySheet,'Analysis Summary');
+  window.XLSX.utils.book_append_sheet(workbook,detailSheet,'Student Results');
+  window.XLSX.writeFile(workbook,'Hidase-Lideta-Exam-Analysis.xlsx');
+  $('analysisMessage').textContent='Excel workbook (.xlsx) exported with Summary and Student Results sheets.';
+  return;
+ }
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=[['Hidase Lideta Secondary School'],['Examination Result Analysis'],['Class filter',$('analysisClass').selectedOptions[0]?.text||'All classes'],['Academic year',$('analysisYear').value||'All years'],['Semester',$('analysisSemester').value||'All semesters'],[],['Registered',data.registered,'Appeared',data.appeared,'Complete',data.complete,'Pending',data.pending],['Male registered',data.registeredSex.male,'Female registered',data.registeredSex.female,'Sex not recorded',data.registeredSex.unknown],['Class average',data.average===null?'':data.average.toFixed(2)],['Below 50%',data.low,'50–74%',data.middle,'75% or above',data.high,'Above 50%',data.above50],[],['No.','Student ID','Student Name','Sex','Class','Result /100','Status'],...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex,r.className,r.total===null?'':r.total.toFixed(2),r.status]),[],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']];
- const csv='\ufeff'+rows.map(row=>row.map(quote).join(',')).join('\r\n');
- const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Hidase-Lideta-Exam-Analysis.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- $('analysisMessage').textContent='Excel-compatible CSV exported. Open it in Microsoft Excel.';
+ const csv='\\ufeff'+[...summary,[],...details].map(row=>row.map(quote).join(',')).join('\\r\\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='Hidase-Lideta-Exam-Analysis.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ $('analysisMessage').textContent='Excel library unavailable; Excel-compatible CSV exported instead.';
 }
 function exportExamAnalysisPdf(){
  renderExamAnalysis();
@@ -1343,7 +1371,7 @@ $('refreshExamAnalysis').addEventListener('click',renderExamAnalysis);
 $('analysisClass').addEventListener('change',renderExamAnalysis);
 $('analysisYear').addEventListener('change',renderExamAnalysis);
 $('analysisSemester').addEventListener('change',renderExamAnalysis);
-$('analysisExportCsv').addEventListener('click',exportExamAnalysisCsv);
+$('analysisExportExcel').addEventListener('click',exportExamAnalysisExcel);
 $('analysisExportPdf').addEventListener('click',exportExamAnalysisPdf);
 
 
