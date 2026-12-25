@@ -26,7 +26,7 @@ form.data-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1
 .panel{display:none}.panel.show{display:block}.hint{color:#64748b;font-size:13px}
 .danger{background:#b42318}.notice{background:#fff7df;padding:12px;border-radius:8px;font-size:13px;line-height:1.5}
 .role-pill{display:inline-block;background:#e7f0ff;color:#12356b;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
-.login-overlay{position:fixed;inset:0;z-index:9999;background:linear-gradient(90deg,rgba(5,35,85,.18),rgba(5,35,85,.08)),url('public/hidase-banner.png') center/cover no-repeat;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-overlay{position:fixed;inset:0;z-index:9999;background:#17365f;display:flex;align-items:center;justify-content:center;padding:20px}.login-banner-image{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;z-index:0;pointer-events:none}.login-overlay>*:not(.login-banner-image){position:relative;z-index:1}
 .login-overlay{flex-direction:column}.login-layout{width:100%;max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:stretch}.login-card{background:rgba(255,255,255,.96);backdrop-filter:blur(3px);padding:25px;border-radius:12px;width:100%;max-width:460px;box-shadow:0 10px 35px #0d244722}.login-card h2{color:#12356b}.login-card hr{border:0;border-top:1px solid #e2e8f0;margin:20px 0}
 .login-card h2{margin-top:0}.login-card button{width:100%}
 #loginMessage{min-height:20px;color:#b42318;font-size:14px}#studentLoginMessage{min-height:20px;color:#b42318;background:#fee4e2;border:1px solid #fda29b;border-radius:8px;padding:10px;font-size:14px;font-weight:700;line-height:1.5}#studentLoginMessage:empty{display:none}
@@ -594,7 +594,7 @@ th,td{overflow-wrap:anywhere}
   <div class="toolbar"><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
 </div></header>
 
-<div id="loginOverlay" class="login-overlay"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="login-card">
+<div id="loginOverlay" class="login-overlay"><img class="login-banner-image" src="/public/hidase-banner.png" alt="" aria-hidden="true"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="login-card">
   <div class="login-brand"><img src="public/hidase-logo.png" alt="Hidase Lideta school logo"><h2 id="loginPageTitle">Hidase Lideta Secondary School</h2></div>
   <p id="loginPageSubtitle" class="hint">Choose your secure portal to continue.</p>
   <section id="loginHome" class="login-role-grid">
