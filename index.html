@@ -1910,7 +1910,7 @@ $('studentForm').addEventListener('submit', async (event) => {
   const age = ageInput === '' ? null : Number(ageInput);
   const classId = $('classId').value;
   const needsWdStudentId = requiresWdStudentId(classId);
-  if (needsWdStudentId && !/^WD\\d+\\/2019$/i.test(studentCode)) return alert('Grade 11 B and C Web Design and Development student IDs must use the WD##/2019 format, for example WD60/2019.');
+  if (needsWdStudentId && !/^WD\d+\/2019$/i.test(studentCode)) return alert('Grade 11 B and C Web Design and Development student IDs must use the WD##/2019 format, for example WD60/2019.');
   if (age !== null && (!Number.isInteger(age) || age < 1 || age > 100)) return alert('Enter a valid age from 1 to 100.');
   const initialPassword = $('studentInitialPin').value;
   if (!fullName || !classId) return alert('Enter the student name and select a class.');
