@@ -303,6 +303,11 @@ pre, code { max-width:100%; overflow-x:auto; }
   .student-profile-grid div:last-child { grid-column:auto; }
   .report-school-heading { flex-direction:column; }
 }
+.login-role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.login-role-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;padding:18px;background:#fff;color:#12356b;border:1px solid #dbe4f0;border-radius:14px;min-height:118px;box-shadow:0 5px 18px rgba(15,35,65,.07)}
+.login-role-card span{font-size:25px}.login-role-card strong{font-size:16px}.login-role-card small{color:#64748b;font-size:12px}
+.login-role-card:hover{border-color:#2563eb;transform:translateY(-1px)}
+@media(max-width:520px){.login-role-grid{grid-template-columns:1fr}.login-role-card{min-height:86px}}
 @media (hover:none) and (pointer:coarse) {
   button, input, select { min-height:44px; }
   .tabs button { min-height:44px; }
@@ -321,13 +326,18 @@ pre, code { max-width:100%; overflow-x:auto; }
 </div></header>
 
 <div id="loginOverlay" class="login-overlay"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="login-card">
-  <h2>Hidase Lideta School Login</h2>
-  <p class="hint">Choose your account type, then enter your login details.</p>
-  <label for="loginRole">Login as</label>
-  <select id="loginRole">
-    <option value="staff">Admin / Teacher / Vice Director</option>
-    <option value="student">Student</option>
-    <option value="parent">Parent</option>
+  <h2 id="loginPageTitle">Hidase Lideta Secondary School</h2>
+  <p id="loginPageSubtitle" class="hint">Choose your secure portal to continue.</p>
+  <section id="loginHome" class="login-role-grid">
+    <button type="button" class="login-role-card" data-login-page="admin"><span>🛡️</span><strong>Admin Portal</strong><small>School management</small></button>
+    <button type="button" class="login-role-card" data-login-page="teacher"><span>👩‍🏫</span><strong>Teacher Portal</strong><small>Classes, marks and attendance</small></button>
+    <button type="button" class="login-role-card" data-login-page="vice_director"><span>📊</span><strong>Vice Director Portal</strong><small>Grade 11–12 analysis</small></button>
+    <button type="button" class="login-role-card" data-login-page="student"><span>🎓</span><strong>Student Portal</strong><small>Personal results and exams</small></button>
+    <button type="button" class="login-role-card" data-login-page="parent"><span>👨‍👩‍👧</span><strong>Parent Portal</strong><small>Children's school progress</small></button>
+  </section>
+  <button id="backToLoginHome" type="button" class="hidden" style="background:#475569;margin-top:12px">← All login portals</button>
+  <select id="loginRole" class="hidden" aria-hidden="true" tabindex="-1">
+    <option value="staff">Staff</option><option value="student">Student</option><option value="parent">Parent</option>
   </select>
   <section id="staffLoginSection" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
     <h3 style="margin:0 0 8px;color:#12356b">Admin / Teacher Login</h3>
@@ -854,8 +864,12 @@ pre, code { max-width:100%; overflow-x:auto; }
 const SUPABASE_URL = 'https://suucbnkxuivlqfnwpclr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_TvJLZRMEDYxXEJc4NMihOw_LbXbuUAh';
 // Give each account-testing tab its own Supabase auth storage key.
-const requestedSessionSlot = new URLSearchParams(window.location.search).get('session');
+const loginPageRoles = ['admin', 'teacher', 'vice_director', 'student', 'parent'];
+const pageParams = new URLSearchParams(window.location.search);
+const requestedLoginPage = pageParams.get('login');
+const requestedSessionSlot = pageParams.get('session');
 const sessionSlot = ['admin', 'teacher', 'vice_director', 'student', 'parent'].includes(requestedSessionSlot) ? requestedSessionSlot : 'main';
+const activeLoginPage = loginPageRoles.includes(requestedLoginPage) ? requestedLoginPage : null;
 const supabaseAuthOptions = sessionSlot === 'main' ? {} : {
   auth: { storageKey: 'hidase-lideta-sms-auth-' + sessionSlot }
 };
@@ -909,6 +923,18 @@ function showLogin(message = '') {
   $('loginOverlay').classList.remove('hidden'); $('appMain').classList.add('hidden');
   $('rolePill').classList.add('hidden'); $('logoutButton').classList.add('hidden'); $('separateSessionRole').classList.add('hidden'); $('openSeparateSession').classList.add('hidden'); $('staffProfileTools').classList.add('hidden');
   $('welcomeText').textContent = 'Student Management System · Academic Year 2019 E.C. / 2026';
+  const home = !activeLoginPage;
+  $('loginHome').classList.toggle('hidden', !home);
+  $('backToLoginHome').classList.toggle('hidden', home);
+  $('loginPageTitle').textContent = home ? 'Hidase Lideta Secondary School' : ({admin:'Admin Login',teacher:'Teacher Login',vice_director:'Vice Director Login',student:'Student Login',parent:'Parent Login'}[activeLoginPage]);
+  $('loginPageSubtitle').textContent = home ? 'Choose your secure portal to continue.' : 'Secure sign-in to your school account.';
+  $('loginRole').value = ['student','parent'].includes(activeLoginPage) ? activeLoginPage : 'staff';
+  const isStudent = activeLoginPage === 'student';
+  const isParent = activeLoginPage === 'parent';
+  $('staffLoginSection').classList.toggle('hidden', home || isStudent || isParent);
+  $('studentLoginSection').classList.toggle('hidden', home || !isStudent);
+  $('parentLoginSection').classList.toggle('hidden', home || !isParent);
+  if (home) $('staffRecoverySection').classList.add('hidden');
   $('loginMessage').textContent = message;
 }
 async function showDashboard(profile) {
@@ -2514,6 +2540,25 @@ $('marksRows').addEventListener('click', async (event) => {
   await loadMarks();
   $('marksResult').textContent = 'Student marks deleted from the database.';
   render();
+});
+
+// Role cards open independent login URLs and independent auth-storage slots.
+document.querySelectorAll('[data-login-page]').forEach(button => {
+  button.addEventListener('click', () => {
+    const role = button.dataset.loginPage;
+    const target = new URL(window.location.href);
+    target.search = '';
+    target.searchParams.set('login', role);
+    target.searchParams.set('session', role);
+    target.hash = '';
+    window.location.assign(target.toString());
+  });
+});
+$('backToLoginHome').addEventListener('click', () => {
+  const target = new URL(window.location.href);
+  target.search = '';
+  target.hash = '';
+  window.location.assign(target.toString());
 });
 
 // Show only the login form selected by the user.
