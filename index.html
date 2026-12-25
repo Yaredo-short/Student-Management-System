@@ -1272,7 +1272,7 @@ async function showDashboard(profile) {
   document.querySelectorAll('#appMain > .dashboard-hero, #appMain > .stats').forEach(el => {
     el.classList.toggle('hidden', !['admin','teacher'].includes(currentRole) && !isViceDirector);
   });
-  document.querySelectorAll('nav.tabs button').forEach(button => { if (button.id !== 'examAnalysisTab') button.classList.toggle('hidden', isViceDirector); });
+  if (isViceDirector) document.querySelectorAll('nav.tabs button').forEach(button => { if (button.id !== 'examAnalysisTab') button.classList.add('hidden'); });
   $('examAnalysisTab').classList.toggle('hidden', false);
   $('staffProfileTools').classList.toggle('hidden', isViceDirector);
   $('staffSchoolAnnouncements').classList.toggle('hidden', isViceDirector);
