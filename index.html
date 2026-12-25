@@ -643,9 +643,9 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
   </section>
 
   <section id="marks" class="panel">
-    <h2>Grade 11 · Web Design and Development</h2>
-    <p>Enter one, two, or all three module marks. The system saves each entered mark separately and calculates the weighted total only after all three modules are entered.</p><p class="hint">Weights: Module 1 = 55%, Module 2 = 34%, Module 3 = 11%.</p>
-    <form id="marksForm" class="data-form">
+    <h2>Student Marks Management</h2>
+    <p class="hint">Bulk entry only: select a class, enter or edit marks for students in the table, then save all changes together. Individual mark entry is disabled.</p>
+    <form id="marksForm" class="data-form" style="display:none" aria-hidden="true">
       <div><label for="marksStudent">Student</label><select id="marksStudent" required></select></div>
       <div id="marksModuleInputs" style="display:contents"><div><label for="module1">Module 1 mark /100</label><input id="module1" type="number" min="0" max="100" step="0.01"></div><div><label for="module2">Module 2 mark /100</label><input id="module2" type="number" min="0" max="100" step="0.01"></div><div><label for="module3">Module 3 mark /100</label><input id="module3" type="number" min="0" max="100" step="0.01"></div></div>
       <div style="align-self:end"><button type="submit">Calculate and save</button></div>
