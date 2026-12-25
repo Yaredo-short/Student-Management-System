@@ -202,6 +202,116 @@ textarea{font:inherit;width:100%;max-width:100%;padding:10px;border:1px solid #c
 }
 
 #studentExamQuestionList article p { user-select:none; -webkit-user-select:none; }
+
+
+/* Responsive improvements: phones, tablets, laptops and wide desktops */
+:root { color-scheme: light; }
+html, body { max-width:100%; }
+body { overflow-x:hidden; }
+#appMain, main, .wrap, .panel, .card, section, form, fieldset { min-width:0; }
+.wrap { width:min(100%, 1440px); margin-inline:auto; }
+header .head { width:min(100%, 1440px); }
+header .head > *, .toolbar > *, .profile-tools > * { min-width:0; }
+header h1, header p, .hint, label, th, td { overflow-wrap:anywhere; }
+img, video, canvas, iframe { max-width:100%; }
+input, select, textarea { min-width:0; max-width:100%; }
+button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.toolbar, .profile-tools, .report-actions { min-width:0; flex-wrap:wrap; }
+.tabs { min-width:0; }
+.tabs button { min-width:0; overflow-wrap:anywhere; }
+.stats, .student-profile-grid, .attendance-summary, .report-signatures { min-width:0; }
+.stats > *, .student-profile-grid > *, .attendance-summary > *, .report-signatures > * { min-width:0; }
+.student-profile-details, .student-profile-details h3 { min-width:0; overflow-wrap:anywhere; }
+.announcement-card, .notice, .official-report-card { min-width:0; overflow-wrap:anywhere; }
+table { max-width:100%; }
+.table-wrap, .attendance-table-wrap, .report-table-wrap,
+section:has(> table), div:has(> table) { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+table { width:100%; }
+pre, code { max-width:100%; overflow-x:auto; }
+.login-overlay { width:100%; }
+.login-layout { min-width:0; }
+.login-card { min-width:0; overflow-wrap:anywhere; }
+#studentPortal, #parentPortal, #appMain { min-width:0; max-width:100%; }
+#studentPortal > *, #parentPortal > *, #appMain > * { min-width:0; }
+@media (min-width: 1441px) {
+  .wrap { padding-inline:clamp(24px, 3vw, 48px); }
+}
+@media (max-width: 1024px) {
+  .wrap { padding:16px; }
+  header .head { align-items:flex-start; }
+  header .toolbar { justify-content:flex-start; }
+  .dashboard-hero { gap:14px; }
+  .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); }
+  .tabs button { padding:10px 8px; }
+  .report-school-heading { flex-wrap:wrap; }
+}
+@media (max-width: 760px) {
+  .wrap { padding:12px; }
+  header { padding:14px 12px; }
+  header .head { display:flex; flex-direction:column; gap:12px; }
+  header .head > div { width:100%; }
+  header .toolbar { width:100%; justify-content:flex-start; }
+  .dashboard-hero { flex-direction:column; align-items:stretch; }
+  .hero-year { width:100%; }
+  form.data-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .student-profile-card { align-items:flex-start; }
+  .report-actions { align-items:stretch; flex-direction:column; }
+  .report-actions button { width:100%; }
+  .report-meta { flex-direction:column; }
+  .login-layout { grid-template-columns:minmax(0,1fr); width:100%; max-width:520px; }
+  .login-overlay { padding:12px; }
+  .login-card { width:100%; max-width:100%; }
+}
+@media (max-width: 520px) {
+  .wrap { padding:9px; }
+  header h1 { font-size:clamp(17px,5vw,20px); }
+  header p { font-size:12px; }
+  .card, section { padding:11px; margin-bottom:10px; }
+  .stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .stat { min-height:112px; padding:11px; }
+  .stat strong { font-size:clamp(20px,6vw,25px); }
+  form.data-form { grid-template-columns:minmax(0,1fr); }
+  .tabs { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:4px; }
+  .tabs button { font-size:12px; padding:9px 5px; }
+  .toolbar { gap:6px; }
+  .toolbar button { flex:1 1 125px; }
+  .profile-tools { align-items:flex-start; }
+  .student-profile-card { gap:9px; padding:10px; }
+  .student-profile-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .student-profile-grid div:last-child { grid-column:auto; }
+  .attendance-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .report-school-heading { gap:8px; padding:10px 2px; }
+  .report-signatures { grid-template-columns:1fr; gap:14px; }
+  .login-overlay { padding:8px; }
+  .login-card { padding:13px; }
+  .login-card h2 { font-size:19px; }
+  input, select, textarea { font-size:16px; }
+  .page-footer { border-radius:0; }
+}
+@media (max-width: 360px) {
+  .wrap { padding:7px; }
+  header { padding:12px 9px; }
+  .card, section { padding:9px; }
+  .stats { gap:6px; }
+  .stat { padding:9px; }
+  .stat strong { font-size:20px; }
+  .tabs { grid-template-columns:minmax(0,1fr); }
+  .student-profile-card { flex-direction:column; }
+  .student-profile-grid { grid-template-columns:minmax(0,1fr); }
+  .student-profile-grid div:last-child { grid-column:auto; }
+  .report-school-heading { flex-direction:column; }
+}
+@media (hover:none) and (pointer:coarse) {
+  button, input, select { min-height:44px; }
+  .tabs button { min-height:44px; }
+}
+@media print {
+  .table-wrap, .attendance-table-wrap, .report-table-wrap,
+  section:has(> table), div:has(> table) { overflow:visible!important; }
+}
+
 </style>
 </head>
 <body>
