@@ -414,6 +414,98 @@ pre, code { max-width:100%; overflow-x:auto; }
   #loginOverlay .school-marquee span{animation:none;padding-left:0;white-space:normal}
 }
 
+
+/* Global responsive hardening: phones, tablets, laptops and large displays */
+html{width:100%;max-width:100%;overflow-x:clip;scroll-behavior:smooth}
+body{width:100%;min-width:320px;max-width:100%;overflow-x:clip}
+img,svg,video,canvas,iframe{max-width:100%;height:auto}
+button,input,select,textarea{max-width:100%;font:inherit}
+button{white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}
+input,select,textarea{min-width:0}
+.wrap,header,.head,.toolbar,.profile-tools,.card,section,.panel,.login-card{min-width:0;max-width:100%}
+.wrap{width:100%}
+header .head>div,.toolbar>*{min-width:0}
+.toolbar{max-width:100%}
+table{max-width:100%;border-collapse:collapse}
+.table-wrap,.attendance-table-wrap,.report-table-wrap,.table-responsive,.overflow-table{
+  display:block;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch
+}
+.table-wrap table,.attendance-table-wrap table,.report-table-wrap table,.table-responsive table,.overflow-table table{
+  width:max-content;min-width:100%
+}
+th,td{overflow-wrap:anywhere}
+.stats,.tabs,form.data-form,.student-profile-grid,.attendance-summary,.report-student-grid{
+  min-width:0
+}
+.stats>* , .tabs>* , form.data-form>* , .student-profile-grid>* , .attendance-summary>*{
+  min-width:0;max-width:100%
+}
+.card,section{overflow-wrap:anywhere}
+#appMain,.panel,.dashboard-hero,.report-actions,.report-meta,.report-school-heading{min-width:0;max-width:100%}
+#appMain{width:100%}
+.dashboard-hero{flex-wrap:wrap}
+.hero-year{min-width:0;max-width:100%}
+.report-school-heading>*{min-width:0;max-width:100%}
+.report-marks-table{table-layout:auto}
+@media(min-width:1441px){
+  .wrap,header .head{max-width:1320px}
+  .login-layout{max-width:1040px}
+}
+@media(max-width:1024px){
+  .wrap{padding:14px}
+  header .head{align-items:flex-start}
+  .dashboard-hero{gap:14px}
+}
+@media(max-width:760px){
+  .wrap{padding:12px}
+  header .head{width:100%}
+  header .toolbar{display:flex;flex-wrap:wrap}
+  .toolbar button,.toolbar select{flex:1 1 145px}
+  .profile-tools{width:100%;flex-wrap:wrap}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tabs button{width:100%;min-width:0}
+  form.data-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .student-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .report-signatures{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .table-wrap,.attendance-table-wrap,.report-table-wrap{margin-left:0;margin-right:0}
+}
+@media(max-width:520px){
+  .wrap{padding:9px}
+  header{padding:12px 10px}
+  header h1{font-size:clamp(17px,5vw,21px);line-height:1.25}
+  header p{font-size:12px;line-height:1.5}
+  .toolbar{gap:7px}
+  .toolbar button,.toolbar select{flex:1 1 100%;width:100%!important}
+  .stats{gap:8px}
+  .stat{min-width:0}
+  form.data-form{grid-template-columns:minmax(0,1fr)}
+  .tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .tabs button{font-size:12px;padding:10px 5px;line-height:1.3}
+  .student-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .report-signatures{grid-template-columns:minmax(0,1fr)}
+  .report-school-heading{flex-direction:column;text-align:center}
+  .report-school-heading h2{overflow-wrap:anywhere}
+  .report-meta{gap:6px}
+  .card,section{padding:10px}
+  input,select,textarea{font-size:16px}
+}
+@media(max-width:360px){
+  .wrap{padding:6px}
+  header{padding:10px 8px}
+  .stats{grid-template-columns:minmax(0,1fr)}
+  .tabs{grid-template-columns:minmax(0,1fr)}
+  .student-profile-grid{grid-template-columns:minmax(0,1fr)}
+  .login-role-card{padding-left:62px}
+  .login-role-card span{left:12px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  #loginOverlay{justify-content:flex-start}
+  #loginOverlay .login-card{margin-top:8px;margin-bottom:8px}
+  .login-role-card{min-height:82px}
+}
+
 </style>
 </head>
 <body>
