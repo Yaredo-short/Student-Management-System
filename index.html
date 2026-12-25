@@ -1007,7 +1007,16 @@ async function loadProfile(session) {
     showLogin('Could not verify your staff profile. Contact the administrator.');
     return false;
   }
-  if (!profile || !['admin', 'teacher', 'vice_director'].includes(profile.role)) {
+  // A separate role tab has its own auth storage. Enforce that the account
+  // signed into that tab matches the role selected when the tab was opened.
+  const staffSessionRoles = ['admin', 'teacher', 'vice_director'];
+  if (staffSessionRoles.includes(sessionSlot) && profile?.role !== sessionSlot) {
+    await supabaseClient.auth.signOut();
+    const roleName = sessionSlot === 'vice_director' ? 'Vice Director' : sessionSlot.charAt(0).toUpperCase() + sessionSlot.slice(1);
+    showLogin('This is the ' + roleName + ' login tab. Please sign in with a ' + roleName + ' account.');
+    return false;
+  }
+  if (!profile || !staffSessionRoles.includes(profile.role)) {
     await supabaseClient.auth.signOut();
     showLogin('Access denied. Only registered school administrators, teachers and Vice Directors can sign in.');
     return false;
