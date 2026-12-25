@@ -3615,3 +3615,23 @@ supabaseClient.auth.onAuthStateChange((event) => {
   #parentPortal #parentNotifications .toolbar button,
   #parentPortal #parentSchoolAnnouncements .toolbar button{flex:1 1 125px}
 }
+
+
+/* Keep all five login choices visible: prevent the login card from flex-shrinking */
+#loginOverlay{align-items:stretch;overflow-y:auto;overflow-x:hidden}
+#loginOverlay>.login-card{
+  flex:0 0 auto;height:auto;min-height:max-content;max-height:none;
+  overflow:visible!important;align-self:center;
+}
+#loginOverlay #loginHome{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  width:100%;height:auto;min-height:0;overflow:visible;
+}
+#loginOverlay #loginHome.hidden{display:none}
+#loginOverlay .login-role-card{min-width:0;height:auto;flex-shrink:0}
+@media(max-width:560px){
+  #loginOverlay{align-items:stretch}
+  #loginOverlay>.login-card{width:100%;max-width:520px;align-self:center}
+  #loginOverlay #loginHome{grid-template-columns:minmax(0,1fr)}
+  #loginOverlay .login-role-card{min-height:82px}
+}
