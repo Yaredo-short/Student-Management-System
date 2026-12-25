@@ -1955,7 +1955,7 @@ async function loadAccountManagement() {
 function renderAccountManagement() {
   const query = ($('accountSearch')?.value || '').trim().toLowerCase();
   const rows = [
-    ...(accountDirectory.staff || []).map(a => ({...a, type:'Teacher', kind:'teacher', identifier:a.email || 'No email on file', className:'—', active:true})),
+    ...(accountDirectory.staff || []).map(a => ({...a, type:a.role==='vice_director'?'Vice Director':'Teacher', kind:a.role==='vice_director'?'vice_director':'teacher', identifier:a.email || 'No email on file', className:'—', active:true})),
     ...(accountDirectory.students || []).map(a => ({...a, type:'Student', kind:'student', identifier:a.identifier, className:a.className, active:a.active})),
     ...(accountDirectory.parents || []).map(a => ({...a, type:'Parent', kind:'parent', identifier:a.identifier, className:'—', active:a.active}))
   ].filter(a => [a.name,a.identifier,a.type,a.className].some(v => String(v || '').toLowerCase().includes(query)));
@@ -1967,6 +1967,21 @@ function renderAccountManagement() {
   $('accountManagementMessage').textContent = rows.length + ' account(s) shown. Passwords are protected and cannot be viewed.';
 }
 $('accountSearch').addEventListener('input', renderAccountManagement);
+$('createViceDirectorForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (currentRole !== 'admin') return alert('Only the administrator can create Vice Director accounts.');
+  const fullName=$('newViceDirectorName').value.trim(),email=$('newViceDirectorEmail').value.trim().toLowerCase(),password=$('newViceDirectorPassword').value;
+  const button=$('createViceDirectorButton');
+  if(fullName.length<2||!email||password.length<8||password.length>72){$('createViceDirectorMessage').textContent='Enter a full name, valid email and password of 8–72 characters.';return;}
+  button.disabled=true;button.textContent='Creating...';$('createViceDirectorMessage').textContent='Creating read-only Vice Director login...';
+  try{
+    const {data,error}=await supabaseClient.functions.invoke('admin-account-management',{body:{action:'create_vice_director',fullName,email,password}});
+    if(error)throw error;if(!data?.ok)throw new Error(data?.error||'Account could not be created.');
+    $('createViceDirectorForm').reset();$('createViceDirectorMessage').textContent='Vice Director account created for '+(data.name||fullName)+'. Share the temporary password privately.';
+    await loadAccountManagement();
+  }catch(error){$('createViceDirectorMessage').textContent='Could not create Vice Director: '+error.message;}
+  finally{button.disabled=false;button.textContent='Create Vice Director';}
+});
 $('createTeacherForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (currentRole !== 'admin') return alert('Only the administrator can create teacher accounts.');
