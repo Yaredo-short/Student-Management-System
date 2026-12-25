@@ -907,6 +907,8 @@ async function showDashboard(profile) {
   $('loginOverlay').classList.add('hidden'); $('appMain').classList.remove('hidden');
   $('rolePill').textContent = profile.role.toUpperCase(); $('rolePill').classList.remove('hidden');
   $('logoutButton').classList.remove('hidden');
+  $('separateSessionRole').classList.remove('hidden');
+  $('openSeparateSession').classList.remove('hidden');
   $('staffProfileTools').classList.remove('hidden');
   $('staffDisplayName').textContent = profile.full_name || 'Staff member';
   if (profile.avatar_url) { $('staffAvatar').src = profile.avatar_url; $('staffAvatar').classList.remove('hidden'); $('staffAvatarFallback').classList.add('hidden'); }
