@@ -848,9 +848,10 @@ const SUPABASE_KEY = 'sb_publishable_TvJLZRMEDYxXEJc4NMihOw_LbXbuUAh';
 // Give each account-testing tab its own Supabase auth storage key.
 const requestedSessionSlot = new URLSearchParams(window.location.search).get('session');
 const sessionSlot = ['admin', 'teacher', 'vice_director', 'student', 'parent'].includes(requestedSessionSlot) ? requestedSessionSlot : 'main';
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+const supabaseAuthOptions = sessionSlot === 'main' ? {} : {
   auth: { storageKey: 'hidase-lideta-sms-auth-' + sessionSlot }
-});
+};
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, supabaseAuthOptions);
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll('input[type="password"]').forEach((input) => {
   const wrapper = document.createElement('div');
@@ -898,7 +899,7 @@ function esc(value) {
 function showLogin(message = '') {
   currentRole = null; currentProfile = null;
   $('loginOverlay').classList.remove('hidden'); $('appMain').classList.add('hidden');
-  $('rolePill').classList.add('hidden'); $('logoutButton').classList.add('hidden'); $('staffProfileTools').classList.add('hidden');
+  $('rolePill').classList.add('hidden'); $('logoutButton').classList.add('hidden'); $('separateSessionRole').classList.add('hidden'); $('openSeparateSession').classList.add('hidden'); $('staffProfileTools').classList.add('hidden');
   $('welcomeText').textContent = 'Student Management System · Academic Year 2019 E.C. / 2026';
   $('loginMessage').textContent = message;
 }
