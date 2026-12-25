@@ -492,6 +492,14 @@ pre, code { max-width:100%; overflow-x:auto; }
     <div class="hero-year">Academic Year<br><strong>2019 E.C. / 2026</strong></div>
   </section>
   
+  <section id="teacherAssignedClasses" class="hidden" style="border:1px solid #bfdbfe;background:#f8fbff">
+    <div class="toolbar" style="justify-content:space-between">
+      <h2 style="margin:0;color:#12356b">My Assigned Classes</h2>
+      <span id="teacherAssignedClassCount" class="role-pill">0 classes</span>
+    </div>
+    <p class="hint">These are the classes assigned to your teacher account by the school administrator.</p>
+    <div id="teacherAssignedClassCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"></div>
+  </section>
   <section id="staffSchoolAnnouncements" style="border:1px solid #dbeafe;background:#fff">
     <div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:#12356b">School announcements</h3><button id="refreshStaffSchoolAnnouncements" type="button">Refresh</button></div>
     <div id="staffSchoolAnnouncementsRows"><p class="empty">Loading school announcements...</p></div>
@@ -946,7 +954,7 @@ async function showDashboard(profile) {
   await loadClasses();
   if (isViceDirector) { document.querySelectorAll('#appMain > section.panel').forEach(panel => panel.classList.toggle('hidden', panel.id !== 'examAnalysis')); document.querySelector('[data-tab="examAnalysis"]')?.click(); }
   $('scheduleClass').innerHTML = '<option value="">Select class</option>' + classes.map(cls => '<option value="'+esc(cls.id)+'">Grade '+cls.grade+' · '+esc(cls.section)+'</option>').join('');
-  if (!isViceDirector) { await loadTeacherAssignments(); populateExamClassOptions(); await loadStaffExams(); }
+  if (!isViceDirector) { await loadTeacherAssignments(); renderMyAssignedClasses(); populateExamClassOptions(); await loadStaffExams(); }
   if (isAdmin) {
     const dueResult = await supabaseClient.rpc('admin_process_due_student_deactivations');
     if (dueResult.error) console.warn('Scheduled deactivation processing:', dueResult.error.message);
@@ -1055,6 +1063,27 @@ function renderTeacherAssignments() {
   }).filter(Boolean);
   $('teacherAssignmentRows').innerHTML = rows.length ? rows.join('') :
     '<tr><td colspan="3" class="empty">No teacher classes assigned yet.</td></tr>';
+}
+
+function renderMyAssignedClasses() {
+  const panel = $('teacherAssignedClasses');
+  if (!panel) return;
+  const isTeacher = currentRole === 'teacher';
+  panel.classList.toggle('hidden', !isTeacher);
+  if (!isTeacher) return;
+  const mine = teacherAssignments.filter(a => a.teacher_id === currentProfile?.id);
+  const cards = mine.map(a => {
+    const cls = classes.find(c => c.id === a.class_id);
+    if (!cls) return '';
+    const studentCount = students.filter(st => st.classId === cls.id).length;
+    return '<article style="background:#fff;border:1px solid #dbeafe;border-radius:10px;padding:14px">' +
+      '<strong style="display:block;color:#12356b;font-size:17px;margin-bottom:7px">Grade ' + esc(cls.grade) + ' · Section ' + esc(cls.section) + '</strong>' +
+      '<div style="font-weight:600;margin-bottom:8px">' + esc(cls.program || 'General') + '</div>' +
+      '<span class="hint">' + studentCount + ' registered students</span></article>';
+  }).filter(Boolean);
+  $('teacherAssignedClassCount').textContent = cards.length + (cards.length === 1 ? ' class' : ' classes');
+  $('teacherAssignedClassCards').innerHTML = cards.length ? cards.join('') :
+    '<p class="notice">No classes are assigned to your teacher account yet. Please ask the administrator to assign your class.</p>';
 }
 
 async function loadStudents() {
