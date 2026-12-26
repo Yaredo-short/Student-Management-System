@@ -772,6 +772,16 @@ th,td{overflow-wrap:anywhere}
 #loginOverlay.login-started>#loginHome [data-login-page="student"] span{background:linear-gradient(135deg,#1675c5,#62c5f4)!important}
 #loginOverlay.login-started>#loginHome [data-login-page="parent"] span{background:linear-gradient(135deg,#d66b22,#ffb45f)!important}
 
+/* A selected portal gets its own clean login page; preserve the school landing and portal-selection pages. */
+#loginOverlay.login-form-mode .login-banner-image,
+#loginOverlay.login-form-mode>#loginMotto,
+#loginOverlay.login-form-mode>#openLoginPortals,
+#loginOverlay.login-form-mode>#portalSelectionPage{display:none!important}
+#loginOverlay.login-form-mode{align-items:center!important;justify-content:flex-start!important;padding-top:clamp(24px,7vh,64px)!important}
+#loginOverlay.login-form-mode>.login-card{display:block!important;order:0!important;width:min(100%,620px)!important;margin:0 auto 18px!important}
+#loginOverlay.login-form-mode .login-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px}
+#loginOverlay.login-form-mode .login-brand img{width:76px;height:76px;object-fit:contain}
+
 </style>
 </head>
 <body>
@@ -1409,6 +1419,7 @@ function showLogin(message = '') {
   currentRole = null; currentProfile = null;
   $('loginOverlay').classList.toggle('login-started', !!activeLoginPage || isPortalSelectionPage);
   $('loginOverlay').classList.toggle('portal-selection-mode', isPortalSelectionPage && !activeLoginPage);
+  $('loginOverlay').classList.toggle('login-form-mode', !!activeLoginPage);
   $('portalSelectionPage').classList.toggle('hidden', !isPortalSelectionPage || !!activeLoginPage);
   if (isPortalSelectionPage && !activeLoginPage) {
     const mount = $('portalSelectionMount');
