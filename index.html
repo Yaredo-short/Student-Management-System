@@ -629,6 +629,22 @@ th,td{overflow-wrap:anywhere}
 #loginOverlay.login-started #openLoginPortals{display:none}
 #loginOverlay .school-marquee{flex:0 0 auto;width:min(100%,780px)}
 #loginOverlay .login-card{flex:0 0 auto}
+
+/* Show portal choices on the banner, above the information/login card. */
+#loginOverlay.login-started>#loginHome{
+  order:0;position:relative;z-index:2;width:min(100%,900px);margin:8px auto 22px;
+  padding:16px;border:1px solid rgba(255,255,255,.28);border-radius:20px;
+  background:rgba(7,23,47,.58);backdrop-filter:blur(12px);
+  box-shadow:0 18px 48px rgba(0,0,0,.24)
+}
+#loginOverlay.login-started>#loginHome .login-role-card{
+  background:rgba(255,255,255,.97);border-color:rgba(255,255,255,.72)
+}
+#loginOverlay.login-started .login-card{order:1}
+@media(max-width:560px){
+  #loginOverlay.login-started>#loginHome{margin:4px auto 16px;padding:10px}
+}
+
 @media(max-width:560px){#loginOverlay{padding:10px 10px 16px!important;gap:0}#loginOverlay .login-banner-image{margin-bottom:12px!important}#loginOverlay #openLoginPortals{margin:12px auto 20px;width:min(260px,90%)}}
 
 </style>
@@ -3031,7 +3047,14 @@ $('marksRows').addEventListener('click', async (event) => {
 
 // Reveal the five role portals only after the visitor presses LOGIN.
 $('openLoginPortals').addEventListener('click', () => {
-  $('loginOverlay').classList.add('login-started');
+  const overlay = $('loginOverlay');
+  const portals = $('loginHome');
+  const loginCard = overlay.querySelector('.login-card');
+  // Place the portal choices directly on the banner area, above the login information card.
+  if (portals && loginCard && portals.parentElement !== overlay) {
+    overlay.insertBefore(portals, loginCard);
+  }
+  overlay.classList.add('login-started');
 });
 
 // Role cards open independent login URLs and independent auth-storage slots.
