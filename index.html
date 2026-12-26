@@ -620,6 +620,17 @@ th,td{overflow-wrap:anywhere}
 
 /* Remove instructional/helper hint copy throughout the application; keep live feedback and parent welcome. */
 .hint:not([aria-live]):not(#parentPortalWelcome){display:none!important}
+
+/* Login landing: full banner first, one centered action, then portal choices. */
+#loginOverlay{background:linear-gradient(145deg,#102d55 0%,#173f70 55%,#0e294d 100%)!important;align-items:center!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden!important}
+#loginOverlay .login-banner-image{position:relative!important;inset:auto!important;order:-1!important;display:block!important;width:min(100%,1100px)!important;height:auto!important;max-height:none!important;min-height:0!important;max-width:100%!important;object-fit:contain!important;object-position:center!important;margin:0 auto 18px!important;padding:0!important;z-index:0!important;flex:0 0 auto!important;border-radius:12px;pointer-events:none}
+#loginOverlay:not(.login-started) .login-card{display:none!important}
+#loginOverlay #openLoginPortals{display:block;width:min(280px,90%);min-height:54px;margin:18px auto 24px;padding:14px 28px;border:1px solid #f3d28b;border-radius:14px;background:linear-gradient(110deg,#c58b45,#f0c36e)!important;color:#17365f!important;font-size:18px;font-weight:800;letter-spacing:1px;box-shadow:0 12px 30px rgba(0,0,0,.24)}
+#loginOverlay.login-started #openLoginPortals{display:none}
+#loginOverlay .school-marquee{flex:0 0 auto;width:min(100%,780px)}
+#loginOverlay .login-card{flex:0 0 auto}
+@media(max-width:560px){#loginOverlay{padding:10px 10px 16px!important;gap:0}#loginOverlay .login-banner-image{margin-bottom:12px!important}#loginOverlay #openLoginPortals{margin:12px auto 20px;width:min(260px,90%)}}
+
 </style>
 </head>
 <body>
@@ -628,7 +639,7 @@ th,td{overflow-wrap:anywhere}
   <div class="toolbar"><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
 </div></header>
 
-<div id="loginOverlay" class="login-overlay"><img class="login-banner-image" src="/public/hidase-banner.png" alt="" aria-hidden="true"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="login-card">
+<div id="loginOverlay" class="login-overlay"><img class="login-banner-image" src="/public/hidase-banner.png" alt="" aria-hidden="true"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><button id="openLoginPortals" type="button">LOGIN</button><div class="login-card">
   <div class="login-brand"><img src="public/hidase-logo.png" alt="Hidase Lideta school logo"><h2 id="loginPageTitle">Hidase Lideta Secondary School</h2></div>
   <section class="school-seo-intro" aria-label="About Hidase Lideta Secondary School" style="margin:0 0 16px;padding:0;border:0;background:transparent;text-align:center">
     <h2 style="margin:0 0 6px;color:#12356b;font-size:17px">Hidase Lideta Secondary School – Addis Ababa, Ethiopia</h2>
@@ -1255,6 +1266,7 @@ function esc(value) {
 }
 function showLogin(message = '') {
   currentRole = null; currentProfile = null;
+  $('loginOverlay').classList.toggle('login-started', !!activeLoginPage);
   $('loginOverlay').classList.remove('hidden'); $('appMain').classList.add('hidden');
   $('rolePill').classList.add('hidden'); $('logoutButton').classList.add('hidden'); $('staffProfileTools').classList.add('hidden');
   $('welcomeText').textContent = 'Student Management System · Academic Year 2019 E.C. / 2026';
@@ -3017,6 +3029,11 @@ $('marksRows').addEventListener('click', async (event) => {
   render();
 });
 
+// Reveal the five role portals only after the visitor presses LOGIN.
+$('openLoginPortals').addEventListener('click', () => {
+  $('loginOverlay').classList.add('login-started');
+});
+
 // Role cards open independent login URLs and independent auth-storage slots.
 document.querySelectorAll('[data-login-page]').forEach(button => {
   button.addEventListener('click', () => {
@@ -3861,19 +3878,3 @@ supabaseClient.auth.onAuthStateChange((event) => {
 </script>
 </body>
 </html>
-
-/* Keep the complete school banner visible above the login panel on every screen. */
-#loginOverlay{background:linear-gradient(145deg,#102d55 0%,#173f70 55%,#0e294d 100%)!important;align-items:center!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden!important}
-#loginOverlay .login-banner-image{
-  position:relative!important;inset:auto!important;order:-1!important;display:block!important;
-  width:min(100%,1000px)!important;height:auto!important;max-height:clamp(110px,22vh,210px)!important;
-  min-height:0!important;max-width:100%!important;object-fit:contain!important;object-position:center!important;
-  margin:0 auto 12px!important;padding:0!important;z-index:0!important;flex:0 0 auto!important;
-  border-radius:12px;pointer-events:none
-}
-#loginOverlay .school-marquee{flex:0 0 auto;width:min(100%,780px)}
-#loginOverlay .login-card{flex:0 0 auto}
-@media(max-width:560px){
-  #loginOverlay{padding:10px 10px 16px!important;gap:0}
-  #loginOverlay .login-banner-image{max-height:150px!important;margin-bottom:10px!important}
-}
