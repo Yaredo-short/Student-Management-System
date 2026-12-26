@@ -1092,7 +1092,7 @@ th,td{overflow-wrap:anywhere}
         <div><label>Question type</label><input value="Multiple choice (A–D)" readonly></div>
         <div><label for="examQuestionPoints">Points</label><input id="examQuestionPoints" type="number" min="0.01" max="100" step="0.01" value="1" required></div>
         <div id="examOptionsWrap" style="grid-column:1/-1"><label for="examQuestionOptions">Four answer choices (A–D), one per line</label><textarea id="examQuestionOptions" rows="4" placeholder="A. First option&#10;B. Second option&#10;C. Third option&#10;D. Fourth option"></textarea></div>
-        <div id="examCorrectWrap"><label for="examCorrectAnswer">Correct answer</label><input id="examCorrectAnswer" placeholder="Type the exact correct option"></div>
+        <div id="examCorrectWrap"><label for="examCorrectAnswer">Correct answer</label><input id="examCorrectAnswer" placeholder="Enter A, B, C, D, or the full correct option"></div>
         
         <div style="align-self:end"><button id="saveExamQuestionButton" type="submit" disabled>Add question</button></div>
       </form>
@@ -2540,10 +2540,13 @@ $('examQuestionForm').addEventListener('submit',async event=>{
   if(!activeQuestionExamId || !['admin','teacher'].includes(currentRole)) return;
   const type='multiple_choice';
   const options=$('examQuestionOptions').value.split('\n').map(x=>x.trim()).filter(Boolean);
-  const correct=$('examCorrectAnswer').value.trim();
+  const correctInput=$('examCorrectAnswer').value.trim();
   const labels=options.map(option=>option.match(/^([A-D])[.)]\s*\S/i)?.[1]?.toUpperCase()||'');
-  if(labels.join('')!=='ABCD'||new Set(options).size!==4) { $('examQuestionMessage').textContent='Enter four different choices labelled A, B, C and D in order.'; return; }
-  if(!options.includes(correct)) { $('examQuestionMessage').textContent='Correct answer must exactly match one of the four labelled options.'; return; }
+  if(options.length!==4 || labels.join('')!=='ABCD'||new Set(options.map(x=>x.toLowerCase())).size!==4) { $('examQuestionMessage').textContent='Enter four different choices labelled A, B, C and D in order, one per line.'; return; }
+  const correctLetter=correctInput.toUpperCase().match(/^([A-D])(?:[.)])?$/)?.[1];
+  const correct=correctLetter ? options['ABCD'.indexOf(correctLetter)] : options.find(x=>x.toLowerCase()===correctInput.toLowerCase());
+  if(!correct) { $('examQuestionMessage').textContent='Enter only A, B, C, D, or paste the exact correct option.'; return; }
+  if($('examQuestionText').value.trim().length<3) { $('examQuestionMessage').textContent='Please enter the question before saving.'; return; }
   const button=$('saveExamQuestionButton'); button.disabled=true; button.textContent='Saving...';
   try {
     const {error}=await supabaseClient.rpc('staff_save_exam_question',{
