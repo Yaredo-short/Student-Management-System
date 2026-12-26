@@ -3861,3 +3861,19 @@ supabaseClient.auth.onAuthStateChange((event) => {
 </script>
 </body>
 </html>
+
+/* Keep the complete school banner visible above the login panel on every screen. */
+#loginOverlay{background:linear-gradient(145deg,#102d55 0%,#173f70 55%,#0e294d 100%)!important;align-items:center!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden!important}
+#loginOverlay .login-banner-image{
+  position:relative!important;inset:auto!important;order:-1!important;display:block!important;
+  width:min(100%,1000px)!important;height:auto!important;max-height:clamp(110px,22vh,210px)!important;
+  min-height:0!important;max-width:100%!important;object-fit:contain!important;object-position:center!important;
+  margin:0 auto 12px!important;padding:0!important;z-index:0!important;flex:0 0 auto!important;
+  border-radius:12px;pointer-events:none
+}
+#loginOverlay .school-marquee{flex:0 0 auto;width:min(100%,780px)}
+#loginOverlay .login-card{flex:0 0 auto}
+@media(max-width:560px){
+  #loginOverlay{padding:10px 10px 16px!important;gap:0}
+  #loginOverlay .login-banner-image{max-height:150px!important;margin-bottom:10px!important}
+}
