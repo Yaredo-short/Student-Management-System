@@ -733,11 +733,24 @@ th,td{overflow-wrap:anywhere}
     grid-auto-flow:row;gap:10px;
   }
   #loginOverlay.login-started>#loginHome [data-login-page="admin"]{grid-column:1!important;grid-row:1!important}
-  #loginOverlay.login-started>#loginHome [data-login-page="teacher"]{grid-column:2!important;grid-row:1!important}
   #loginOverlay.login-started>#loginHome [data-login-page="vice_director"]{grid-column:1!important;grid-row:2!important}
+  #loginOverlay.login-started>#loginHome [data-login-page="teacher"]{grid-column:1!important;grid-row:3!important}
   #loginOverlay.login-started>#loginHome [data-login-page="student"]{grid-column:5!important;grid-row:1!important}
   #loginOverlay.login-started>#loginHome [data-login-page="parent"]{grid-column:5!important;grid-row:2!important}
 }
+/* Rich, non-white icon tiles with clear contrast. */
+#loginOverlay.login-started>#loginHome .login-role-card span{
+  display:flex;align-items:center;justify-content:center;
+  width:34px;height:34px;flex:0 0 34px;border-radius:11px;
+  color:#fff!important;font-size:20px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 10px rgba(0,0,0,.2);
+  border:1px solid rgba(255,255,255,.35);
+}
+#loginOverlay.login-started>#loginHome [data-login-page="admin"] span{background:linear-gradient(135deg,#f0a928,#f8d36d)!important}
+#loginOverlay.login-started>#loginHome [data-login-page="vice_director"] span{background:linear-gradient(135deg,#7042bd,#b28af4)!important}
+#loginOverlay.login-started>#loginHome [data-login-page="teacher"] span{background:linear-gradient(135deg,#078b83,#45d3bd)!important}
+#loginOverlay.login-started>#loginHome [data-login-page="student"] span{background:linear-gradient(135deg,#1675c5,#62c5f4)!important}
+#loginOverlay.login-started>#loginHome [data-login-page="parent"] span{background:linear-gradient(135deg,#d66b22,#ffb45f)!important}
 
 </style>
 </head>
