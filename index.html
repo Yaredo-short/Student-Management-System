@@ -2395,7 +2395,7 @@ function matchImportedAnswer(question, answerMap) {
       const found=options.find(option=>new RegExp('^'+letter+'[.)]\\s*','i').test(option));
       return found||raw;
     }
-    const found=options.find(option=>option.toLowerCase()===raw.toLowerCase()||option.replace(/^[A-F][.)]\\s*/i,'').toLowerCase()===raw.toLowerCase());
+    const found=options.find(option=>option.toLowerCase()===raw.toLowerCase()||option.replace(/^[A-D][.)]\\s*/i,'').toLowerCase()===raw.toLowerCase());
     return found||raw;
   }
   if(question.type==='true_false'){
