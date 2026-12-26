@@ -2300,7 +2300,7 @@ async function loadExamQuestions(examId) {
   const questions = Array.isArray(data) ? data : [];
   $('examQuestionRows').innerHTML = questions.length ? questions.map((q,i) =>
     '<tr data-question-row><td>' + (i+1) + '</td><td>' + esc(q.question_text) + '</td><td>Multiple choice</td>' +
-    '</td><td>' + esc(q.points) + '</td><td>' + (['draft','published'].includes(exam?.status) ? '<button type="button" class="danger" data-delete-exam-question="' + esc(q.id) + '">Delete</button>' : '—') + '</td></tr>'
+    '<td>' + esc(q.points) + '</td><td>' + (['draft','published'].includes(exam?.status) ? '<button type="button" class="danger" data-delete-exam-question="' + esc(q.id) + '">Delete</button>' : '—') + '</td></tr>'
   ).join('') : '<tr><td colspan="5" class="empty">No questions yet. Add the first question above.</td></tr>';
   $('examQuestionForm').scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -2341,7 +2341,8 @@ function updateExamQuestionTypeFields() {
 let importedExamPaperQuestions = [];
 function detectImportedQuestionType(text) {
   const options=(String(text||'').match(/(?:^|\n)\s*[A-Da-d][.)]\s*.+/gm)||[]);
-  return options.length===4?'multiple_choice':'unsupported';
+  const labels=options.map(option=>option.trim().match(/^([A-D])[.)]/i)?.[1]?.toUpperCase()||'');
+  return labels.length===4 && labels.join('')==='ABCD'?'multiple_choice':'unsupported';
 }
 function normalizeImportedQuestionLayout(text) {
   return String(text||'').replace(/\r/g,'')
@@ -2373,7 +2374,7 @@ function separateImportedAnswerKey(rawText) {
   const answerLines=[firstAnswer,...lines.slice(start+1)];
   const answerMap=new Map();
   answerLines.forEach(line=>{
-    const re=/(?:^|[,;\s])(?:Q\s*)?(\d{1,3})\s*[.)、:\-]\s*(True|False|[A-F])\b/gi;
+    const re=/(?:^|[,;\s])(?:Q\s*)?(\d{1,3})\s*[.)、:\-]\s*([A-D])\b/gi;
     let match;
     while((match=re.exec(line))!==null)answerMap.set(Number(match[1]),match[2].toUpperCase());
     const fullLine=line.match(/^\s*(?:Q\s*)?(\d{1,3})\s*[.)、:\-]\s*(.+?)\s*$/i);
@@ -2389,7 +2390,7 @@ function matchImportedAnswer(question, answerMap) {
   const raw=String(answerMap.get(question.number)||'').trim();
   if(question.type==='multiple_choice'){
     const options=String(question.options||'').split('\n').map(x=>x.trim()).filter(Boolean);
-    const letter=raw.match(/^([A-F])(?:[.)])?$/i)?.[1]?.toUpperCase();
+    const letter=raw.match(/^([A-D])(?:[.)])?$/i)?.[1]?.toUpperCase();
     if(letter){
       const found=options.find(option=>new RegExp('^'+letter+'[.)]\\s*','i').test(option));
       return found||raw;
@@ -2514,27 +2515,22 @@ $('importExamPaperQuestions').addEventListener('click',async()=>{
     if(!q.text||!Number.isFinite(q.points)||q.points<=0){$('examPaperMessage').textContent='Question '+(i+1)+' needs text and valid points.';return;}
     let options=[],correct=q.answer;
     options=q.options.split('\n').map(x=>x.trim()).filter(Boolean);
-    if(options.length!==4||!correct||!options.includes(correct)){ $('examPaperMessage').textContent='Question '+(i+1)+': provide exactly four A–D options and an exact correct option.';return;}
-    prepared.push({text:q.text,type:'multiple_choice',points:q.points,options,correct});
+    const labels=options.map(option=>option.match(/^([A-D])[.)]\s*\S/i)?.[1]?.toUpperCase()||'');
+    if(labels.join('')!=='ABCD'||new Set(options).size!==4||!correct||!options.includes(correct)){ $('examPaperMessage').textContent='Question '+(i+1)+': enter four different choices labelled A, B, C and D, then select the exact correct choice.';return;}
+    prepared.push({text:q.text,points:q.points,options,correct});
   }
   const button=$('importExamPaperQuestions'); button.disabled=true; button.textContent='Saving questions...';
-  let saved=0;
   try{
-    const existingCount=$('examQuestionRows').querySelectorAll('tr[data-question-row]').length;
-    for(let i=0;i<prepared.length;i++){
-      const q=prepared[i];
-      const {error}=await supabaseClient.rpc('staff_save_exam_question',{
-        p_id:null,p_exam_id:activeQuestionExamId,p_question_text:q.text,p_question_type:q.type,
-        p_options:q.options,p_correct_answer:q.correct,p_points:q.points,p_position:existingCount+i+1
-      });
-      if(error)throw new Error('Question '+(i+1)+' was not saved: '+error.message);
-      saved++;
-    }
-    $('examPaperMessage').textContent=saved+' question(s) imported successfully in the selected order.';
+    const {data,error}=await supabaseClient.rpc('staff_import_exam_questions',{
+      p_exam_id:activeQuestionExamId,p_questions:prepared
+    });
+    if(error)throw error;
+    const saved=Number(data)||prepared.length;
+    $('examPaperMessage').textContent=saved+' question(s) imported successfully. All questions were saved together.';
     importedExamPaperQuestions=[]; $('examPaperReview').innerHTML=''; $('examPaperReview').classList.add('hidden');
     $('importExamPaperQuestions').classList.add('hidden'); $('clearExamPaperReview').classList.add('hidden');
     await loadExamQuestions(activeQuestionExamId); await loadStaffExams();
-  }catch(error){$('examPaperMessage').textContent='Imported '+saved+' of '+prepared.length+'. '+error.message+' You can correct the remaining questions and retry.';await loadExamQuestions(activeQuestionExamId);await loadStaffExams();}
+  }catch(error){$('examPaperMessage').textContent='No questions were imported. '+error.message+' Please correct the review and try again.';await loadExamQuestions(activeQuestionExamId);await loadStaffExams();}
   finally{button.disabled=false;button.textContent='Save reviewed questions to exam';}
 });
 
@@ -2545,8 +2541,9 @@ $('examQuestionForm').addEventListener('submit',async event=>{
   const type='multiple_choice';
   const options=$('examQuestionOptions').value.split('\n').map(x=>x.trim()).filter(Boolean);
   const correct=$('examCorrectAnswer').value.trim();
-  if(options.length!==4) { $('examQuestionMessage').textContent='Enter exactly four answer choices: A, B, C, and D.'; return; }
-  if(!options.includes(correct)) { $('examQuestionMessage').textContent='Correct answer must exactly match one of the four options.'; return; }
+  const labels=options.map(option=>option.match(/^([A-D])[.)]\s*\S/i)?.[1]?.toUpperCase()||'');
+  if(labels.join('')!=='ABCD'||new Set(options).size!==4) { $('examQuestionMessage').textContent='Enter four different choices labelled A, B, C and D in order.'; return; }
+  if(!options.includes(correct)) { $('examQuestionMessage').textContent='Correct answer must exactly match one of the four labelled options.'; return; }
   const button=$('saveExamQuestionButton'); button.disabled=true; button.textContent='Saving...';
   try {
     const {error}=await supabaseClient.rpc('staff_save_exam_question',{
