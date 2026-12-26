@@ -1103,6 +1103,16 @@ th,td{overflow-wrap:anywhere}
     <div class="toolbar"><button id="refreshExamsButton" type="button">Refresh exams</button></div>
     <p id="examListMessage" class="hint" aria-live="polite"></p>
     <div style="overflow-x:auto"><table><thead><tr><th>Exam</th><th>Class</th><th>Schedule</th><th>Duration</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead><tbody id="examRows"><tr><td colspan="7" class="empty">Loading exams...</td></tr></tbody></table></div>
+    <section id="staffExamResultsReport" style="margin-top:18px;background:#f8fbff;border:1px solid #bfdbfe;border-radius:12px;padding:14px">
+      <h3 style="margin:0 0 8px;color:#12356b">Exam Results Report</h3>
+      <p class="hint">View submitted scores and pending attempts for students in the selected exam class.</p>
+      <div class="toolbar" style="align-items:end;gap:10px">
+        <div style="flex:1;min-width:220px"><label for="staffExamResultsSelect">Select exam</label><select id="staffExamResultsSelect"><option value="">Select an exam</option></select></div>
+        <button id="refreshStaffExamResults" type="button">View results</button>
+      </div>
+      <p id="staffExamResultsSummary" class="hint" aria-live="polite">Select an exam to view results.</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>Student name</th><th>Student ID</th><th>Attempt status</th><th>Score</th><th>Submitted at</th></tr></thead><tbody id="staffExamResultsRows"><tr><td colspan="5" class="empty">Select an exam above.</td></tr></tbody></table></div>
+    </section>
   </section>
 
   <section id="activityLog" class="panel">
@@ -2271,6 +2281,15 @@ async function loadStaffExams() {
     return;
   }
   staffExams = Array.isArray(data) ? data : [];
+  const resultsSelect = $('staffExamResultsSelect');
+  if (resultsSelect) {
+    const previous = resultsSelect.value;
+    resultsSelect.innerHTML = '<option value="">Select an exam</option>' + staffExams.map(exam =>
+      '<option value="' + esc(exam.id) + '">' + esc(exam.title + ' · Grade ' + exam.grade + ' ' + exam.section + ' · ' + String(exam.status).toUpperCase()) + '</option>'
+    ).join('');
+    const preferred = staffExams.find(exam => exam.id === previous) || staffExams.find(exam => exam.status !== 'draft') || staffExams[0];
+    if (preferred) resultsSelect.value = preferred.id;
+  }
   $('examRows').innerHTML = staffExams.length ? staffExams.map(exam => {
     const cls = 'Grade ' + exam.grade + ' · ' + exam.section;
     const schedule = new Date(exam.starts_at).toLocaleString() + ' – ' + new Date(exam.ends_at).toLocaleString();
@@ -2285,6 +2304,41 @@ async function loadStaffExams() {
       '</td><td>' + esc(exam.status.toUpperCase()) + '</td><td>' + actions + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="empty">No exams created yet. Create your first exam above.</td></tr>';
   $('examListMessage').textContent = staffExams.length + ' exam(s) found.';
+  if (resultsSelect?.value) await loadStaffExamResults(resultsSelect.value);
+}
+async function loadStaffExamResults(examId) {
+  const summary = $('staffExamResultsSummary');
+  const rows = $('staffExamResultsRows');
+  if (!examId) {
+    summary.textContent = 'Select an exam to view results.';
+    rows.innerHTML = '<tr><td colspan="5" class="empty">Select an exam above.</td></tr>';
+    return;
+  }
+  summary.textContent = 'Loading exam results...';
+  rows.innerHTML = '<tr><td colspan="5" class="empty">Loading...</td></tr>';
+  try {
+    const {data,error} = await supabaseClient.rpc('staff_exam_results',{p_exam_id:examId});
+    if (error) throw error;
+    const results = Array.isArray(data) ? data : [];
+    const submitted = results.filter(item => item.submitted_at);
+    const totalScore = submitted.reduce((sum,item) => sum + Number(item.score || 0),0);
+    const totalMax = submitted.reduce((sum,item) => sum + Number(item.max_score || 0),0);
+    const average = submitted.length ? (submitted.reduce((sum,item) => sum + (Number(item.max_score) > 0 ? Number(item.score || 0) / Number(item.max_score) * 100 : 0),0) / submitted.length).toFixed(1) : '0.0';
+    summary.textContent = results.length + ' students · ' + submitted.length + ' submitted · ' +
+      (results.length - submitted.length) + ' not submitted · Class average: ' + average + '%';
+    rows.innerHTML = results.length ? results.map(item => {
+      const status = item.attempt_status === 'auto_submitted' ? 'Auto-submitted' :
+        item.attempt_status === 'submitted' || item.submitted_at ? 'Submitted' :
+        item.attempt_status === 'in_progress' ? 'In progress' : 'Not started';
+      const score = item.submitted_at ? Number(item.score || 0).toFixed(2) + ' / ' + Number(item.max_score || 0).toFixed(2) : '—';
+      const submittedAt = item.submitted_at ? new Date(item.submitted_at).toLocaleString() : '—';
+      return '<tr><td>' + esc(item.student_name || '—') + '</td><td>' + esc(item.student_code || '—') +
+        '</td><td>' + esc(status) + '</td><td><b>' + esc(score) + '</b></td><td>' + esc(submittedAt) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="empty">No students found for this exam class.</td></tr>';
+  } catch(error) {
+    summary.textContent = 'Could not load results: ' + error.message;
+    rows.innerHTML = '<tr><td colspan="5" class="empty">Results are unavailable.</td></tr>';
+  }
 }
 async function loadExamQuestions(examId) {
   activeQuestionExamId = examId;
@@ -2616,6 +2670,8 @@ $('examQuestionRows').addEventListener('click',async event=>{
   await loadExamQuestions(activeQuestionExamId); await loadStaffExams();
 });
 $('refreshExamsButton').addEventListener('click',loadStaffExams);
+$('refreshStaffExamResults').addEventListener('click', () => loadStaffExamResults($('staffExamResultsSelect').value));
+$('staffExamResultsSelect').addEventListener('change', event => loadStaffExamResults(event.target.value));
 
 async function loadActivityLogs() {
   if (currentRole !== 'admin') return;
