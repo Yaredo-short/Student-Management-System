@@ -1419,18 +1419,20 @@ async function loadTeacherAssignments() {
     return;
   }
   teacherAssignments = data || [];
-  if (currentRole === 'admin') {
+  if (currentRole === 'admin' || currentRole === 'vice_director') {
     const { data: profiles, error: profileError } = await supabaseClient.from('profiles')
       .select('id, full_name').eq('role', 'teacher').order('full_name');
     if (profileError) {
       $('assignmentMessage').textContent = 'Could not load teacher list: ' + profileError.message;
       teacherProfiles = [];
     } else teacherProfiles = profiles || [];
-    $('assignmentTeacher').innerHTML = '<option value="">Select teacher</option>' +
-      teacherProfiles.map(p => '<option value="' + esc(p.id) + '">' + esc(p.full_name || 'Teacher') + '</option>').join('');
-    $('assignmentClass').innerHTML = '<option value="">Select class</option>' +
-      classes.map(c => '<option value="' + esc(c.id) + '">' + esc(classLabel(c)) + '</option>').join('');
-    renderTeacherAssignments();
+    if (currentRole === 'admin') {
+      $('assignmentTeacher').innerHTML = '<option value="">Select teacher</option>' +
+        teacherProfiles.map(p => '<option value="' + esc(p.id) + '">' + esc(p.full_name || 'Teacher') + '</option>').join('');
+      $('assignmentClass').innerHTML = '<option value="">Select class</option>' +
+        classes.map(c => '<option value="' + esc(c.id) + '">' + esc(classLabel(c)) + '</option>').join('');
+      renderTeacherAssignments();
+    }
   }
 }
 
@@ -1902,7 +1904,9 @@ function analysisReportMetadata(){
    : [...new Set(relevantAssignments.map(a=>classes.find(c=>c.id===a.class_id)?.program).filter(p=>p&&p!=='General'))];
  return {
   className:selectedClass?classLabel(selectedClass):(currentRole==='teacher'?'All assigned classes':'All classes'),
-  teacherName:teacherNames.length?teacherNames.join(', '):(currentRole==='teacher'?(currentProfile?.full_name||'Assigned teacher'):'Not assigned'),
+  teacherName:!classId&&['admin','vice_director'].includes(currentRole)
+   ? 'See each department’s assigned teacher below'
+   : (teacherNames.length?teacherNames.join(', '):(currentRole==='teacher'?(currentProfile?.full_name||'Assigned teacher'):'Not assigned')),
   subject:subjects.length?subjects.join(', '):'—',
   year:$('analysisYear').value||'2019 E.C.',
   semester:$('analysisSemester').value||'1'
@@ -1950,7 +1954,7 @@ function renderExamAnalysis(){
   if(showGradePanels&&allClassesSelected){
    const gradeStats=grade=>{const rows=data.rows.filter(r=>Number(r.grade)===grade&&r.program&&r.program!=='General');const done=rows.filter(r=>r.complete);const avg=done.length?done.reduce((sum,r)=>sum+r.total,0)/done.length:null;return {rows,registered:rows.length,appeared:rows.filter(r=>r.appeared).length,complete:done.length,pending:rows.filter(r=>r.appeared&&!r.complete).length,average:avg};};
    const sexCount=list=>({m:list.filter(r=>r.sex==='M').length,f:list.filter(r=>r.sex==='F').length,t:list.length});
-   const panelHtml=[11,12].map(grade=>{const x=gradeStats(grade),depts=[...new Set(x.rows.map(r=>r.program))].sort();const deptCards=depts.map(dept=>{const list=x.rows.filter(r=>r.program===dept),appeared=list.filter(r=>r.appeared),complete=list.filter(r=>r.complete),bands=[complete.filter(r=>r.total<50),complete.filter(r=>r.total>=50&&r.total<75),complete.filter(r=>r.total>=75),complete.filter(r=>r.total>50)],groups=[list,appeared,...bands],labels=['Registered','Appeared','≤49%','50%–74%','≥75%','>50%'];const avg=complete.length?complete.reduce((sum,r)=>sum+r.total,0)/complete.length:null;const header=labels.map(label=>'<th colspan="3">'+label+'</th>').join('');const sub=labels.map(()=>'<th>M</th><th>F</th><th>T</th>').join('');const counts=groups.map(g=>{const c=sexCount(g);return [c.m,c.f,c.t].map(n=>'<td>'+n+'</td>').join('');}).join('');const pct=groups.map(g=>{const c=sexCount(g);return [c.m,c.f,c.t].map(n=>'<td>'+(list.length?(n/list.length*100).toFixed(1):'0')+'%</td>').join('');}).join('');return '<section style="margin:10px 0;padding:10px;border:1px solid #cbd5e1;border-radius:8px"><h4>'+esc(dept)+'</h4><p>Registered '+list.length+' · Appeared '+appeared.length+' · Complete '+complete.length+' · Pending '+list.filter(r=>r.appeared&&!r.complete).length+' · Average '+(avg===null?'—':avg.toFixed(2)+'%')+'</p><div style="overflow-x:auto"><table><thead><tr>'+header+'</tr><tr>'+sub+'</tr></thead><tbody><tr>'+counts+'</tr><tr><th colspan="1">by %</th>'+pct+'</tr></tbody></table></div></section>';}).join('');return '<section style="margin:12px 0;padding:14px;border:1px solid #94a3b8;border-radius:10px;background:#fff"><h3>Grade '+grade+' — All Departments Analysis</h3><p>Registered '+x.registered+' · Appeared '+x.appeared+' · Complete '+x.complete+' · Pending '+x.pending+' · Average '+(x.average===null?'—':x.average.toFixed(2)+'%')+'</p>'+(deptCards||'<p>No department results for Grade '+grade+' in the selected filters.</p>')+'</section>';}).join('');
+   const panelHtml=[11,12].map(grade=>{const x=gradeStats(grade),depts=[...new Set(x.rows.map(r=>r.program))].sort();const deptCards=depts.map(dept=>{const list=x.rows.filter(r=>r.program===dept),appeared=list.filter(r=>r.appeared),complete=list.filter(r=>r.complete),bands=[complete.filter(r=>r.total<50),complete.filter(r=>r.total>=50&&r.total<75),complete.filter(r=>r.total>=75),complete.filter(r=>r.total>50)],groups=[list,appeared,...bands],labels=['Registered','Appeared','≤49%','50%–74%','≥75%','>50%'];const avg=complete.length?complete.reduce((sum,r)=>sum+r.total,0)/complete.length:null;const deptClassIds=new Set(classes.filter(c=>Number(c.grade)===grade&&c.program===dept).map(c=>c.id));const deptTeacherNames=[...new Set(teacherAssignments.filter(a=>deptClassIds.has(a.class_id)).map(a=>teacherProfiles.find(p=>p.id===a.teacher_id)?.full_name).filter(Boolean))];const deptTeacherLabel=deptTeacherNames.length?deptTeacherNames.join(', '):'Not assigned';const header=labels.map(label=>'<th colspan="3">'+label+'</th>').join('');const sub=labels.map(()=>'<th>M</th><th>F</th><th>T</th>').join('');const counts=groups.map(g=>{const c=sexCount(g);return [c.m,c.f,c.t].map(n=>'<td>'+n+'</td>').join('');}).join('');const pct=groups.map(g=>{const c=sexCount(g);return [c.m,c.f,c.t].map(n=>'<td>'+(list.length?(n/list.length*100).toFixed(1):'0')+'%</td>').join('');}).join('');return '<section style="margin:10px 0;padding:10px;border:1px solid #cbd5e1;border-radius:8px"><h4>'+esc(dept)+'</h4><p><b>Assigned teacher:</b> '+esc(deptTeacherLabel)+'</p><p>Registered '+list.length+' · Appeared '+appeared.length+' · Complete '+complete.length+' · Pending '+list.filter(r=>r.appeared&&!r.complete).length+' · Average '+(avg===null?'—':avg.toFixed(2)+'%')+'</p><div style="overflow-x:auto"><table><thead><tr>'+header+'</tr><tr>'+sub+'</tr></thead><tbody><tr>'+counts+'</tr><tr><th colspan="1">by %</th>'+pct+'</tr></tbody></table></div></section>';}).join('');return '<section style="margin:12px 0;padding:14px;border:1px solid #94a3b8;border-radius:10px;background:#fff"><h3>Grade '+grade+' — All Departments Analysis</h3><p>Registered '+x.registered+' · Appeared '+x.appeared+' · Complete '+x.complete+' · Pending '+x.pending+' · Average '+(x.average===null?'—':x.average.toFixed(2)+'%')+'</p>'+(deptCards||'<p>No department results for Grade '+grade+' in the selected filters.</p>')+'</section>';}).join('');
    gradePanel.innerHTML=panelHtml;
   }
  }
@@ -1982,25 +1986,20 @@ function exportExamAnalysisExcel(){
   ['Below 50%',data.low],['50%–74%',data.middle],['75% or above',data.high],['Above 50%',data.above50],
   [],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']
  ];
- const gradeRows=grade=>{const rows=data.rows.filter(r=>Number(r.grade)===grade&&r.program&&r.program!=='General');const out=[['GRADE '+grade+' — ALL DEPARTMENTS EXAM RESULT ANALYSIS'],['Each department is analysed separately; M=Male, F=Female, T=Total']];const sexCount=list=>[list.filter(r=>r.sex==='M').length,list.filter(r=>r.sex==='F').length,list.length];const depts=[...new Set(rows.map(r=>r.program))].sort();depts.forEach(dept=>{const list=rows.filter(r=>r.program===dept),appeared=list.filter(r=>r.appeared),complete=list.filter(r=>r.complete),groups=[list,appeared,complete.filter(r=>r.total<50),complete.filter(r=>r.total>=50&&r.total<75),complete.filter(r=>r.total>=75),complete.filter(r=>r.total>50)],labels=['Registered','Appeared','≤49%','50%–74%','≥75%','>50%'];const avg=complete.length?complete.reduce((sum,r)=>sum+r.total,0)/complete.length:'';out.push([],['DEPARTMENT',dept],['Registered',list.length,'Appeared',appeared.length,'Complete',complete.length,'Pending',list.filter(r=>r.appeared&&!r.complete).length,'Average',avg===''?'':Number(avg.toFixed(2))]);out.push(labels.flatMap(label=>[label+' M',label+' F',label+' T']));out.push(groups.flatMap(g=>sexCount(g)));out.push(['by %',...groups.flatMap(g=>sexCount(g).map(n=>list.length?(n/list.length*100).toFixed(1)+'%':'0%'))]);});out.push([],['GRADE '+grade+' STUDENT RESULTS'],['No.','Student ID','Student Name','Sex','Class','Result /100','Status'],...rows.map((r,i)=>[i+1,r.id,r.name,r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded',r.className,r.total===null?'':Number(r.total.toFixed(2)),r.status]));return out;};
- const details=[['No.','Student ID','Student Name','Sex','Class / Subject','Result /100','Status'],
-  ...data.rows.map((r,i)=>[i+1,r.id,r.name,r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded',r.className,r.total===null?'':Number(r.total.toFixed(2)),r.status])];
+ const gradeRows=grade=>{const rows=data.rows.filter(r=>Number(r.grade)===grade&&r.program&&r.program!=='General');const out=[['GRADE '+grade+' — ALL DEPARTMENTS EXAM RESULT ANALYSIS'],['Each department is analysed separately; M=Male, F=Female, T=Total']];const sexCount=list=>[list.filter(r=>r.sex==='M').length,list.filter(r=>r.sex==='F').length,list.length];const depts=[...new Set(rows.map(r=>r.program))].sort();depts.forEach(dept=>{const list=rows.filter(r=>r.program===dept),appeared=list.filter(r=>r.appeared),complete=list.filter(r=>r.complete),groups=[list,appeared,complete.filter(r=>r.total<50),complete.filter(r=>r.total>=50&&r.total<75),complete.filter(r=>r.total>=75),complete.filter(r=>r.total>50)],labels=['Registered','Appeared','≤49%','50%–74%','≥75%','>50%'];const avg=complete.length?complete.reduce((sum,r)=>sum+r.total,0)/complete.length:'';const deptClassIds=new Set(classes.filter(c=>Number(c.grade)===grade&&c.program===dept).map(c=>c.id));const deptTeacherNames=[...new Set(teacherAssignments.filter(a=>deptClassIds.has(a.class_id)).map(a=>teacherProfiles.find(p=>p.id===a.teacher_id)?.full_name).filter(Boolean))];const deptTeacherLabel=deptTeacherNames.length?deptTeacherNames.join(', '):'Not assigned';out.push([],['DEPARTMENT',dept],['Assigned teacher',deptTeacherLabel],['Registered',list.length,'Appeared',appeared.length,'Complete',complete.length,'Pending',list.filter(r=>r.appeared&&!r.complete).length,'Average',avg===''?'':Number(avg.toFixed(2))]);out.push(labels.flatMap(label=>[label+' M',label+' F',label+' T']));out.push(groups.flatMap(g=>sexCount(g)));out.push(['by %',...groups.flatMap(g=>sexCount(g).map(n=>list.length?(n/list.length*100).toFixed(1)+'%':'0%'))]);});return out;};
  if(window.XLSX?.utils&&typeof window.XLSX.writeFile==='function'){
   const workbook=window.XLSX.utils.book_new();
   const summarySheet=window.XLSX.utils.aoa_to_sheet(summary);
-  const detailSheet=window.XLSX.utils.aoa_to_sheet(details);
   const grade11Sheet=window.XLSX.utils.aoa_to_sheet(gradeRows(11));
   const grade12Sheet=window.XLSX.utils.aoa_to_sheet(gradeRows(12));
   summarySheet['!cols']=[{wch:30},{wch:28},{wch:25},{wch:20},{wch:22}];
-  detailSheet['!cols']=[{wch:8},{wch:18},{wch:32},{wch:18},{wch:48},{wch:15},{wch:18}];
   window.XLSX.utils.book_append_sheet(workbook,summarySheet,'Analysis Summary');
-  window.XLSX.utils.book_append_sheet(workbook,detailSheet,'Student Results');
   if(['admin','vice_director'].includes(currentRole)){
    window.XLSX.utils.book_append_sheet(workbook,grade11Sheet,'Grade 11 Analysis');
    window.XLSX.utils.book_append_sheet(workbook,grade12Sheet,'Grade 12 Analysis');
   }
   window.XLSX.writeFile(workbook,'Hidase-Lideta-Exam-Analysis.xlsx');
-  $('analysisMessage').textContent='Excel workbook (.xlsx) exported with Summary and Student Results; Admin/Vice Director exports also include separate Grade 11 and Grade 12 sheets.';
+  $('analysisMessage').textContent='Aggregate analysis exported without student names, IDs, or individual records. Admin/Vice Director exports include separate Grade 11 and Grade 12 department sheets with assigned teachers.';
   return;
  }
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -2015,6 +2014,9 @@ function exportExamAnalysisPdf(){
  content.querySelectorAll('select,button,.toolbar').forEach(el=>el.remove());
  const reportHeading=content.querySelector('#analysisReportHeading');
  if(reportHeading){reportHeading.style.display='block';reportHeading.style.border='1px solid #333';reportHeading.style.padding='12px';}
+ const studentRows=content.querySelector('#analysisRows');
+ if(studentRows){const studentTable=studentRows.closest('table');if(studentTable)studentTable.parentElement.remove();}
+ content.querySelectorAll('#analysisRows').forEach(el=>el.remove());
  const w=window.open('','_blank');if(!w){$('analysisMessage').textContent='Allow pop-ups, then choose Save as PDF in the print window.';return;}
  w.document.write('<!doctype html><html><head><title>Examination Result Analysis</title><style>body{font:12px Arial;padding:20px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left}.stats{display:flex;flex-wrap:wrap;gap:10px}.card{border:1px solid #aaa;padding:8px;min-width:130px}.report-signatures{display:flex;justify-content:space-around;margin-top:60px}.report-signatures span{display:block;width:150px;height:25px;border-bottom:1px solid #333}</style></head><body>'+content.innerHTML+'</body></html>');
  w.document.close();w.focus();setTimeout(()=>{w.print();},500);
