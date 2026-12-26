@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hidase-lideta-student-management-system.onrender.com/sitemap.xml
