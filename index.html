@@ -1978,12 +1978,7 @@ function exportExamAnalysisExcel(){
  const summary=[
   ['1st Semester Exam Result Analysis'],['Hidase Lideta General Secondary School'],
   ['Class',meta.className],['Teacher',meta.teacherName],['Subject',meta.subject],
-  ['A/year',year||'2019 E.C.'],['Semester',semester||'1'],[],
-  ['Registered',data.registered],['Appeared',data.appeared],['Complete results',data.complete],['Pending',data.pending],
-  ['Male registered',data.registeredSex.male],['Female registered',data.registeredSex.female],['Sex not recorded',data.registeredSex.unknown],
-  ['Male appeared',data.appearedSex.male],['Female appeared',data.appearedSex.female],['Appeared sex not recorded',data.appearedSex.unknown],
-  ['Class average',data.average===null?'':Number(data.average.toFixed(2))],
-  ['Below 50%',data.low],['50%–74%',data.middle],['75% or above',data.high],['Above 50%',data.above50],
+  ['A/year',year||'2019 E.C.'],['Semester',semester||'1'],
   [],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']
  ];
  const gradeRows=grade=>{const rows=data.rows.filter(r=>Number(r.grade)===grade&&r.program&&r.program!=='General');const out=[['GRADE '+grade+' — ALL DEPARTMENTS EXAM RESULT ANALYSIS'],['Each department is analysed separately; M=Male, F=Female, T=Total']];const sexCount=list=>[list.filter(r=>r.sex==='M').length,list.filter(r=>r.sex==='F').length,list.length];const depts=[...new Set(rows.map(r=>r.program))].sort();depts.forEach(dept=>{const list=rows.filter(r=>r.program===dept),appeared=list.filter(r=>r.appeared),complete=list.filter(r=>r.complete),groups=[list,appeared,complete.filter(r=>r.total<50),complete.filter(r=>r.total>=50&&r.total<75),complete.filter(r=>r.total>=75),complete.filter(r=>r.total>50)],labels=['Registered','Appeared','≤49%','50%–74%','≥75%','>50%'];const avg=complete.length?complete.reduce((sum,r)=>sum+r.total,0)/complete.length:'';const deptClassIds=new Set(classes.filter(c=>Number(c.grade)===grade&&c.program===dept).map(c=>c.id));const deptTeacherNames=[...new Set(teacherAssignments.filter(a=>deptClassIds.has(a.class_id)).map(a=>teacherProfiles.find(p=>p.id===a.teacher_id)?.full_name).filter(Boolean))];const deptTeacherLabel=deptTeacherNames.length?deptTeacherNames.join(', '):'Not assigned';out.push([],['DEPARTMENT',dept],['Assigned teacher',deptTeacherLabel],['Registered',list.length,'Appeared',appeared.length,'Complete',complete.length,'Pending',list.filter(r=>r.appeared&&!r.complete).length,'Average',avg===''?'':Number(avg.toFixed(2))]);out.push(labels.flatMap(label=>[label+' M',label+' F',label+' T']));out.push(groups.flatMap(g=>sexCount(g)));out.push(['by %',...groups.flatMap(g=>sexCount(g).map(n=>list.length?(n/list.length*100).toFixed(1)+'%':'0%'))]);});return out;};
@@ -2016,6 +2011,9 @@ function exportExamAnalysisPdf(){
  content.querySelectorAll('select,button,.toolbar').forEach(el=>el.remove());
  const reportHeading=content.querySelector('#analysisReportHeading');
  if(reportHeading){reportHeading.style.display='block';reportHeading.style.border='1px solid #333';reportHeading.style.padding='12px';}
+ content.querySelector('#analysisTemplateTable')?.remove();
+ const averageValue=content.querySelector('#analysisAverage');
+ averageValue?.closest('.card')?.remove();
  const studentRows=content.querySelector('#analysisRows');
  if(studentRows){const studentTable=studentRows.closest('table');if(studentTable)studentTable.parentElement.remove();}
  content.querySelectorAll('#analysisRows').forEach(el=>el.remove());
