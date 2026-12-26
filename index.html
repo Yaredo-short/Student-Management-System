@@ -4127,3 +4127,59 @@ supabaseClient.auth.onAuthStateChange((event) => {
 </script>
 </body>
 </html>
+
+
+/* Compact, responsive dashboard navigation */
+nav.tabs[aria-label="Dashboard sections"]{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:8px;
+  align-items:stretch;
+  padding:10px;
+  width:100%;
+  box-sizing:border-box;
+}
+nav.tabs[aria-label="Dashboard sections"] > button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  min-height:48px;
+  padding:10px 12px;
+  border-radius:10px;
+  font-size:14px;
+  line-height:1.25;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+nav.tabs[aria-label="Dashboard sections"] > button.active{
+  background:#174b91;
+  color:#fff;
+  box-shadow:0 3px 10px rgba(23,75,145,.18);
+}
+@media(max-width:760px){
+  nav.tabs[aria-label="Dashboard sections"]{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    padding:8px;
+    margin:10px 0;
+  }
+  nav.tabs[aria-label="Dashboard sections"] > button{
+    min-height:46px;
+    padding:9px 7px;
+    font-size:13px;
+  }
+}
+@media(max-width:360px){
+  nav.tabs[aria-label="Dashboard sections"]{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:5px;
+    padding:6px;
+  }
+  nav.tabs[aria-label="Dashboard sections"] > button{
+    font-size:12px;
+    min-height:44px;
+  }
+}
