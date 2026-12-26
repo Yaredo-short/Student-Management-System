@@ -647,6 +647,32 @@ th,td{overflow-wrap:anywhere}
 
 @media(max-width:560px){#loginOverlay{padding:10px 10px 16px!important;gap:0}#loginOverlay .login-banner-image{margin-bottom:12px!important}#loginOverlay #openLoginPortals{margin:12px auto 20px;width:min(260px,90%)}}
 
+
+/* Compact portal tiles so the banner and school crest stay visible. */
+#loginOverlay.login-started>#loginHome{
+  width:min(100%,1040px);padding:10px;margin:6px auto 14px;gap:9px;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+}
+#loginOverlay.login-started>#loginHome .login-role-card{
+  min-width:0;min-height:88px;padding:9px 7px;gap:5px;
+  align-items:center;justify-content:center;text-align:center;border-radius:12px;
+}
+#loginOverlay.login-started>#loginHome .login-role-card span{
+  position:static;width:30px;height:30px;flex:0 0 30px;font-size:19px;border-radius:9px;
+}
+#loginOverlay.login-started>#loginHome .login-role-card strong{font-size:12px;line-height:1.2}
+#loginOverlay.login-started>#loginHome .login-role-card small{font-size:10px;line-height:1.2}
+@media(max-width:760px){
+  #loginOverlay.login-started>#loginHome{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+}
+@media(max-width:560px){
+  #loginOverlay.login-started>#loginHome{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;margin:3px auto 10px}
+  #loginOverlay.login-started>#loginHome .login-role-card{min-height:76px;padding:7px 5px}
+  #loginOverlay.login-started>#loginHome .login-role-card span{width:27px;height:27px;flex-basis:27px;font-size:17px}
+  #loginOverlay.login-started>#loginHome .login-role-card strong{font-size:11px}
+  #loginOverlay.login-started>#loginHome .login-role-card small{font-size:9px}
+}
+
 </style>
 </head>
 <body>
