@@ -1100,7 +1100,6 @@ th,td{overflow-wrap:anywhere}
       <div id="analysisReportClass" style="margin-top:5px">Class: All assigned classes</div>
       <div style="display:flex;justify-content:space-around;gap:12px;flex-wrap:wrap;margin-top:8px;text-align:left">
         <span>Teacher: <b id="analysisReportTeacher">Assigned teacher</b></span>
-        <span>Subject: <b id="analysisReportSubject">Assigned subject</b></span>
         <span>A/year: <b id="analysisReportYear">2019 E.C.</b></span>
       </div>
     </div>
@@ -1899,15 +1898,11 @@ function analysisReportMetadata(){
  const teacherNames=currentRole==='teacher'
    ? [currentProfile?.full_name||'Assigned teacher']
    : [...new Set(relevantAssignments.map(a=>teacherProfiles.find(p=>p.id===a.teacher_id)?.full_name).filter(Boolean))];
- const subjects=selectedClass
-   ? [selectedClass.program&&selectedClass.program!=='General'?selectedClass.program:'—']
-   : [...new Set(relevantAssignments.map(a=>classes.find(c=>c.id===a.class_id)?.program).filter(p=>p&&p!=='General'))];
  return {
   className:selectedClass?classLabel(selectedClass):(currentRole==='teacher'?'All assigned classes':'All classes'),
   teacherName:!classId&&['admin','vice_director'].includes(currentRole)
    ? 'See each department’s assigned teacher below'
    : (teacherNames.length?teacherNames.join(', '):(currentRole==='teacher'?(currentProfile?.full_name||'Assigned teacher'):'Not assigned')),
-  subject:subjects.length?subjects.join(', '):'—',
   year:$('analysisYear').value||'2019 E.C.',
   semester:$('analysisSemester').value||'1'
  };
@@ -1917,7 +1912,6 @@ function updateAnalysisReportHeading(){
  $('analysisReportSchool').textContent='Hidase Lideta General Secondary School';
  $('analysisReportClass').textContent='Class: '+meta.className;
  $('analysisReportTeacher').textContent=meta.teacherName;
- $('analysisReportSubject').textContent=meta.subject;
  $('analysisReportYear').textContent=meta.year;
  const title=$('analysisReportHeading').querySelector('h2');
  if(title)title.textContent=(meta.semester==='1'?'1st':meta.semester==='2'?'2nd':'Selected')+' Semester Exam Result Analysis';
@@ -1977,7 +1971,7 @@ function exportExamAnalysisExcel(){
  const meta=analysisReportMetadata();
  const summary=[
   ['1st Semester Exam Result Analysis'],['Hidase Lideta General Secondary School'],
-  ['Class',meta.className],['Teacher',meta.teacherName],['Subject',meta.subject],
+  ['Class',meta.className],['Teacher',meta.teacherName],
   ['A/year',year||'2019 E.C.'],['Semester',semester||'1'],
   [],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']
  ];
