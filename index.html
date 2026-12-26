@@ -648,6 +648,12 @@ th,td{overflow-wrap:anywhere}
 @media(max-width:560px){#loginOverlay{padding:10px 10px 16px!important;gap:0}#loginOverlay .login-banner-image{margin-bottom:12px!important}#loginOverlay #openLoginPortals{margin:12px auto 20px;width:min(260px,90%)}}
 
 
+/* Keep the Vice Director tile on a lower row so it never sits over the school logos. */
+#loginOverlay.login-started>#loginHome [data-login-page="vice_director"]{
+  grid-column:1;
+  grid-row:2;
+}
+
 /* Compact portal tiles so the banner and school crest stay visible. */
 #loginOverlay.login-started>#loginHome{
   width:min(100%,1040px);padding:10px;margin:6px auto 14px;gap:9px;
