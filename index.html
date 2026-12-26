@@ -787,6 +787,32 @@ th,td{overflow-wrap:anywhere}
 #loginOverlay.login-form-mode #backToLoginHome{display:flex!important;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:44px;margin:8px 0 0;padding:10px 16px;border:1px solid #c58b45;border-radius:10px;background:linear-gradient(110deg,#173b72,#2865ad)!important;color:#fff!important;font-weight:700;cursor:pointer}
 #loginOverlay.login-form-mode #backToLoginHome:hover{filter:brightness(1.12)}
 
+
+/* Mobile dashboard menu: compact top-right toggle */
+.mobile-dashboard-menu-button{display:none}
+@media(max-width:760px){
+  .mobile-dashboard-menu-button{
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    width:auto;min-width:104px;min-height:44px;margin:10px 0 8px auto;
+    padding:9px 15px;border-radius:10px;background:#174b91;color:#fff;
+    font-weight:700;box-shadow:0 3px 10px rgba(23,75,145,.18)
+  }
+  #dashboardSectionTabs{display:none!important}
+  #dashboardSectionTabs.mobile-nav-open{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;padding:9px;margin:8px 0 14px;border-radius:12px;
+    background:#e9eff7;box-sizing:border-box;width:100%
+  }
+  #dashboardSectionTabs.mobile-nav-open>button{
+    display:flex;align-items:center;justify-content:center;
+    width:100%;min-width:0;min-height:46px;padding:9px 7px;
+    border-radius:9px;font-size:13px;line-height:1.25;
+    white-space:normal;overflow-wrap:anywhere;text-align:center
+  }
+}
+@media(max-width:360px){
+  #dashboardSectionTabs.mobile-nav-open{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -993,7 +1019,8 @@ th,td{overflow-wrap:anywhere}
     <div class="card stat"><span class="stat-icon">✓</span><span class="stat-label">Attendance records</span><strong id="totalAttendance">0</strong><small>Saved attendance entries</small></div>
     <div class="card stat"><span class="stat-icon">▦</span><span class="stat-label">CTE grade levels</span><strong>11–12</strong><small>Grade 11 and Grade 12 departments</small></div>
   </div>
-  <nav class="tabs" aria-label="Dashboard sections">
+  <button id="mobileDashboardMenuButton" class="mobile-dashboard-menu-button" type="button" aria-expanded="false" aria-controls="dashboardSectionTabs"><span aria-hidden="true">☰</span> Menu</button>
+  <nav id="dashboardSectionTabs" class="tabs" aria-label="Dashboard sections">
     <button class="active" data-tab="dashboard" type="button">Performance</button>
     <button data-tab="students" type="button">Students</button>
     <button data-tab="attendance" type="button">Attendance</button>
@@ -2068,6 +2095,20 @@ const roleTabAccess = {
   teacher: new Set(['students','attendance','marks','examAnalysis','examManagement']),
   vice_director: new Set(['examAnalysis'])
 };
+
+// Mobile dashboard menu toggle.
+const mobileDashboardMenuButton = document.getElementById('mobileDashboardMenuButton');
+const dashboardSectionTabs = document.getElementById('dashboardSectionTabs');
+if (mobileDashboardMenuButton && dashboardSectionTabs) {
+  mobileDashboardMenuButton.addEventListener('click', () => {
+    const isOpen = dashboardSectionTabs.classList.toggle('mobile-nav-open');
+    mobileDashboardMenuButton.setAttribute('aria-expanded', String(isOpen));
+    mobileDashboardMenuButton.innerHTML = isOpen
+      ? '<span aria-hidden="true">×</span> Close'
+      : '<span aria-hidden="true">☰</span> Menu';
+  });
+}
+
 document.querySelectorAll('[data-tab]').forEach((button) => {
   button.addEventListener('click', () => {
     const allowedTabs = roleTabAccess[currentRole];
@@ -2079,6 +2120,11 @@ document.querySelectorAll('[data-tab]').forEach((button) => {
     document.querySelectorAll('.panel').forEach((panel) => {
       panel.classList.toggle('show', panel.id === button.dataset.tab);
     });
+    if (dashboardSectionTabs) dashboardSectionTabs.classList.remove('mobile-nav-open');
+    if (mobileDashboardMenuButton) {
+      mobileDashboardMenuButton.setAttribute('aria-expanded','false');
+      mobileDashboardMenuButton.innerHTML='<span aria-hidden="true">☰</span> Menu';
+    }
   });
 });
 
