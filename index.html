@@ -814,6 +814,83 @@ th,td{overflow-wrap:anywhere}
   #dashboardSectionTabs.mobile-nav-open{grid-template-columns:1fr}
 }
 </style>
+
+<style id="hidase-personalized-theme">
+:root{
+  --hl-navy:#12356b;--hl-deep:#0d2447;--hl-blue:#174b91;--hl-gold:#c58b45;
+  --hl-bg:#f3f6fb;--hl-border:#dce5f0;--hl-text:#172033;--hl-muted:#64748b;
+  --hl-shadow:0 10px 28px rgba(18,53,107,.08);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  color:var(--hl-text);background:var(--hl-bg)
+}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--hl-text);
+  background:radial-gradient(ellipse at 8% 0%,rgba(197,139,69,.09),transparent 34%),linear-gradient(180deg,#f7f9fc 0%,#eef3f9 100%);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  line-height:1.5
+}
+header{
+  background:linear-gradient(125deg,#0d2447 0%,#12356b 58%,#1c4b7e 100%);
+  box-shadow:0 8px 24px rgba(13,36,71,.16)
+}
+header h1{letter-spacing:-.025em}
+.wrap{max-width:1220px}
+.card,section{
+  border:1px solid var(--hl-border);border-radius:16px;
+  box-shadow:var(--hl-shadow);background:rgba(255,255,255,.97);
+  transition:box-shadow .18s ease,border-color .18s ease,transform .18s ease
+}
+.card:hover{border-color:#c8d6e8;box-shadow:0 14px 32px rgba(18,53,107,.11)}
+.stats .stat{border-top:3px solid var(--hl-gold)}
+.stat strong{color:var(--hl-navy)}
+button,.tabs button{
+  border-radius:9px;font-weight:650;letter-spacing:.005em;
+  box-shadow:0 2px 5px rgba(13,36,71,.10);
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease
+}
+button:not(:disabled):not(.danger):hover,.tabs button:not(:disabled):hover{
+  filter:brightness(1.06);transform:translateY(-1px);
+  box-shadow:0 5px 12px rgba(13,36,71,.16)
+}
+button.danger,.danger{background:#b42318;color:#fff}
+.tabs button.active{background:linear-gradient(120deg,#0d2447,#174b91)}
+input,select,textarea{
+  border:1px solid #cbd7e5;border-radius:9px;background:#fff;color:var(--hl-text);
+  font:inherit;transition:border-color .15s ease,box-shadow .15s ease
+}
+input:focus,select:focus,textarea:focus{
+  outline:none;border-color:var(--hl-blue);
+  box-shadow:0 0 0 3px rgba(23,75,145,.13)
+}
+:focus-visible{outline:3px solid rgba(197,139,69,.75);outline-offset:2px}
+label{color:#243b5a}
+th{background:#edf3fb;color:#17365f;font-weight:700}
+td,th{border-bottom-color:#e6edf5}
+tbody tr:hover td{background:#f8fbff}
+.role-pill{background:#eaf1fb;color:#12356b;border:1px solid #d8e4f3}
+.login-card{
+  border:1px solid rgba(255,255,255,.72);border-radius:18px;
+  box-shadow:0 18px 55px rgba(8,25,52,.24)
+}
+.login-card h2{letter-spacing:-.02em}
+.login-card hr{border-top-color:#e4ebf4}
+.page-footer{background:linear-gradient(120deg,#0d2447,#12356b);border:1px solid rgba(255,255,255,.12)}
+.notice{border:1px solid #f1d79d}
+.empty{color:var(--hl-muted)}
+@media(max-width:700px){
+  .wrap{padding:12px}
+  .card,section{border-radius:13px;padding:14px}
+  .tabs{gap:7px}
+  .tabs button{min-height:40px}
+  .toolbar{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+
 </head>
 <body>
 <header><div id="dashboardMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="head">
