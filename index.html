@@ -782,6 +782,10 @@ th,td{overflow-wrap:anywhere}
 #loginOverlay.login-form-mode .login-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px}
 #loginOverlay.login-form-mode .login-brand img{width:76px;height:76px;object-fit:contain}
 
+/* Clear return-to-portals control on every dedicated login form page. */
+#loginOverlay.login-form-mode #backToLoginHome{display:flex!important;align-items:center;justify-content:center;width:100%;max-width:220px;min-height:44px;margin:0 0 18px;padding:10px 16px;border:1px solid #c58b45;border-radius:10px;background:linear-gradient(110deg,#173b72,#2865ad)!important;color:#fff!important;font-weight:700;cursor:pointer}
+#loginOverlay.login-form-mode #backToLoginHome:hover{filter:brightness(1.12)}
+
 </style>
 </head>
 <body>
@@ -791,6 +795,7 @@ th,td{overflow-wrap:anywhere}
 </div></header>
 
 <div id="loginOverlay" class="login-overlay"><img class="login-banner-image" src="/public/hidase-banner.png" alt="" aria-hidden="true"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><button id="openLoginPortals" type="button">LOGIN</button><section id="portalSelectionPage" class="hidden" aria-label="Choose a school portal"><img src="/public/hidase-logo.png" alt="Hidase Lideta Secondary School logo"><h1>Hidase Lideta Secondary School</h1><p>Choose your portal to continue</p><div id="portalSelectionMount"></div><button id="backToSchoolHome" type="button">← Back to school home</button></section><div class="login-card">
+  <button id="backToLoginHome" type="button" class="hidden">← Back to Portals</button>
   <div class="login-brand"><img src="public/hidase-logo.png" alt="Hidase Lideta school logo"><h2 id="loginPageTitle">Hidase Lideta Secondary School</h2></div>
   <section class="school-seo-intro" aria-label="Welcome" style="margin:0 0 16px;padding:0;border:0;background:transparent;text-align:center">
     <p style="margin:0;font-size:18px;color:#12356b"><strong>Welcome to the Hidase Lideta Secondary School digital portal.</strong></p>
@@ -804,7 +809,6 @@ th,td{overflow-wrap:anywhere}
     <button type="button" class="login-role-card" data-login-page="student"><span>🎓</span><strong>Student Portal</strong><small>Personal results and exams</small></button>
     <button type="button" class="login-role-card" data-login-page="parent"><span>👨‍👩‍👧</span><strong>Parent Portal</strong><small>Children's school progress</small></button>
   </section>
-  <button id="backToLoginHome" type="button" class="hidden" style="background:#475569;margin-top:12px">← All login portals</button>
   <select id="loginRole" class="hidden" aria-hidden="true" tabindex="-1">
     <option value="staff">Staff</option><option value="student">Student</option><option value="parent">Parent</option>
   </select>
