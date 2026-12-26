@@ -619,7 +619,7 @@ th,td{overflow-wrap:anywhere}
 
 
 /* Remove instructional/helper hint copy throughout the application; keep live feedback and parent welcome. */
-.hint:not([aria-live]):not(#parentPortalWelcome){display:none!important}
+.hint{display:none!important}
 
 /* Login landing: full banner first, one centered action, then portal choices. */
 #loginOverlay{background:linear-gradient(145deg,#102d55 0%,#173f70 55%,#0e294d 100%)!important;align-items:center!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden!important}
@@ -1610,7 +1610,9 @@ function renderTeacherAssignments() {
     const teacher = teacherProfiles.find(p => p.id === a.teacher_id);
     const cls = classes.find(c => c.id === a.class_id);
     if (!teacher || !cls) return '';
-    return '<tr><td>' + esc(teacher.full_name) + '</td><td>' + esc(classLabel(cls)) + '</td><td><button class="danger" type="button" data-remove-assignment="' + esc(a.id) + '">Remove</button></td></tr>';
+    const teacherOptions = teacherProfiles.map(p => '<option value="' + esc(p.id) + '"' + (p.id === a.teacher_id ? ' selected' : '') + '>' + esc(p.full_name || 'Teacher') + '</option>').join('');
+    const classOptions = classes.map(c => '<option value="' + esc(c.id) + '"' + (c.id === a.class_id ? ' selected' : '') + '>' + esc(classLabel(c)) + '</option>').join('');
+    return '<tr data-assignment-row="' + esc(a.id) + '"><td><span data-assignment-teacher-label>' + esc(teacher.full_name) + '</span><select class="hidden" data-assignment-teacher-edit aria-label="Assigned teacher">' + teacherOptions + '</select></td><td><span data-assignment-class-label>' + esc(classLabel(cls)) + '</span><select class="hidden" data-assignment-class-edit aria-label="Assigned class">' + classOptions + '</select></td><td><button type="button" data-edit-assignment="' + esc(a.id) + '">Edit</button> <button class="danger" type="button" data-remove-assignment="' + esc(a.id) + '">Remove</button><button class="hidden" type="button" data-save-assignment="' + esc(a.id) + '">Save</button><button class="hidden" type="button" data-cancel-assignment="' + esc(a.id) + '">Cancel</button></td></tr>';
   }).filter(Boolean);
   $('teacherAssignmentRows').innerHTML = rows.length ? rows.join('') :
     '<tr><td colspan="3" class="empty">No teacher classes assigned yet.</td></tr>';
@@ -2958,13 +2960,46 @@ $('teacherAssignmentForm').addEventListener('submit', async (event) => {
 });
 
 $('teacherAssignmentRows').addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-remove-assignment]');
-  if (!button || currentRole !== 'admin') return;
-  if (!confirm('Remove this teacher class assignment?')) return;
-  button.disabled = true;
-  const { error } = await supabaseClient.from('teacher_class_assignments').delete().eq('id', button.dataset.removeAssignment);
-  if (error) { alert('Could not remove assignment: ' + error.message); button.disabled = false; return; }
-  await loadTeacherAssignments();
+  if (currentRole !== 'admin') return;
+  const edit = event.target.closest('[data-edit-assignment]');
+  const cancel = event.target.closest('[data-cancel-assignment]');
+  const save = event.target.closest('[data-save-assignment]');
+  const remove = event.target.closest('[data-remove-assignment]');
+  const row = event.target.closest('[data-assignment-row]');
+  if (edit && row) {
+    row.querySelector('[data-assignment-teacher-label]').classList.add('hidden');
+    row.querySelector('[data-assignment-class-label]').classList.add('hidden');
+    row.querySelector('[data-assignment-teacher-edit]').classList.remove('hidden');
+    row.querySelector('[data-assignment-class-edit]').classList.remove('hidden');
+    edit.classList.add('hidden');
+    row.querySelector('[data-remove-assignment]').classList.add('hidden');
+    row.querySelector('[data-save-assignment]').classList.remove('hidden');
+    row.querySelector('[data-cancel-assignment]').classList.remove('hidden');
+    return;
+  }
+  if (cancel) { renderTeacherAssignments(); return; }
+  if (save && row) {
+    const assignmentId = save.dataset.saveAssignment;
+    const teacherId = row.querySelector('[data-assignment-teacher-edit]').value;
+    const classId = row.querySelector('[data-assignment-class-edit]').value;
+    if (!teacherId || !classId) return alert('Select both a teacher and a class.');
+    save.disabled = true; save.textContent = 'Saving...';
+    const { error } = await supabaseClient.from('teacher_class_assignments')
+      .update({ teacher_id: teacherId, class_id: classId }).eq('id', assignmentId);
+    if (error) {
+      alert(error.code === '23505' ? 'That teacher is already assigned to this class.' : 'Could not update assignment: ' + error.message);
+      save.disabled = false; save.textContent = 'Save'; return;
+    }
+    await loadTeacherAssignments();
+    return;
+  }
+  if (remove) {
+    if (!confirm('Remove this teacher class assignment?')) return;
+    remove.disabled = true;
+    const { error } = await supabaseClient.from('teacher_class_assignments').delete().eq('id', remove.dataset.removeAssignment);
+    if (error) { alert('Could not remove assignment: ' + error.message); remove.disabled = false; return; }
+    await loadTeacherAssignments();
+  }
 });
 
 $('attendanceDate').value = new Date().toISOString().slice(0, 10);
