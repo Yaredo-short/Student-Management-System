@@ -1132,7 +1132,6 @@ th,td{overflow-wrap:anywhere}
       <button id="analysisExportPdf" type="button" style="background:#b42318">Print / Save PDF</button>
       <span id="analysisMessage" class="hint" aria-live="polite"></span>
     </div>
-    <div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>Student ID</th><th>Name</th><th>Sex</th><th>Class</th><th>Result /100</th><th>Status</th></tr></thead><tbody id="analysisRows"><tr><td colspan="7" class="empty">Choose filters or refresh.</td></tr></tbody></table></div>
     <div class="report-signatures"><div><span></span><strong>Subject Teacher</strong><small>Signature / Date</small></div><div><span></span><strong>Department Head</strong><small>Signature / Date</small></div><div><span></span><strong>Vice Director</strong><small>Signature / Date</small></div></div>
   </section>
 
@@ -1958,9 +1957,7 @@ function renderExamAnalysis(){
  set('analysisAppeared',data.appeared);set('analysisGenderAppeared','Male '+data.appearedSex.male+' · Female '+data.appearedSex.female+' · Not recorded '+data.appearedSex.unknown);
  set('analysisComplete',data.complete);set('analysisPending','Pending '+data.pending);set('analysisAverage',data.average===null?'—':data.average.toFixed(2)+'%');
  set('analysisLow',data.low+' ('+pct(data.low)+')');set('analysisMiddle',data.middle+' ('+pct(data.middle)+')');set('analysisHigh',data.high+' ('+pct(data.high)+')');set('analysisAbove50',data.above50);set('analysisAbove50Pct',pct(data.above50)+' of complete results');
- const visibleRows=currentRole==='vice_director'?data.rows.filter(r=>[11,12].includes(r.grade)&&r.program!=='General'):data.rows;
-  $('analysisRows').innerHTML=visibleRows.length?visibleRows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.id)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.sex==='M'?'Male':r.sex==='F'?'Female':'Not recorded')+'</td><td>'+esc(r.className)+'</td><td>'+(r.total===null?'—':r.total.toFixed(2))+'</td><td>'+esc(r.status)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No students match this filter.</td></tr>';
- $('analysisMessage').textContent='Updated from '+visibleRows.length+' registered student record(s). Categories use completed weighted totals only.';
+ $('analysisMessage').textContent='Analysis updated. Only aggregate statistics and department-level results are displayed.';
  return data;
 }
 function exportExamAnalysisExcel(){
