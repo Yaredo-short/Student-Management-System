@@ -669,6 +669,23 @@ th,td{overflow-wrap:anywhere}
 #loginOverlay.login-started>#loginHome [data-login-page="parent"]{background:linear-gradient(135deg,#a95319,#df8a32)!important}
 #loginOverlay.login-started>#loginHome .login-role-card:hover{filter:brightness(1.1);transform:translateY(-2px)}
 
+/* Keep the banner logo area clear: staff portals left, student/parent right, empty center column. */
+@media(min-width:761px){
+  #loginOverlay.login-started>#loginHome{
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;
+  }
+  #loginOverlay.login-started>#loginHome [data-login-page="admin"]{grid-column:1;grid-row:1}
+  #loginOverlay.login-started>#loginHome [data-login-page="teacher"]{grid-column:2;grid-row:1}
+  #loginOverlay.login-started>#loginHome [data-login-page="vice_director"]{grid-column:1;grid-row:2}
+  #loginOverlay.login-started>#loginHome [data-login-page="student"]{grid-column:4;grid-row:1}
+  #loginOverlay.login-started>#loginHome [data-login-page="parent"]{grid-column:5;grid-row:1}
+}
+#loginOverlay.login-started>#loginHome [data-login-page="admin"] span{background:linear-gradient(135deg,#f6c453,#ffe7a3)!important;color:#173b72}
+#loginOverlay.login-started>#loginHome [data-login-page="teacher"] span{background:linear-gradient(135deg,#70e0c5,#c4fff0)!important;color:#075d56}
+#loginOverlay.login-started>#loginHome [data-login-page="vice_director"] span{background:linear-gradient(135deg,#cbb4ff,#eee3ff)!important;color:#563b91}
+#loginOverlay.login-started>#loginHome [data-login-page="student"] span{background:linear-gradient(135deg,#8ed8ff,#d9f3ff)!important;color:#145b8f}
+#loginOverlay.login-started>#loginHome [data-login-page="parent"] span{background:linear-gradient(135deg,#ffd09a,#fff0d9)!important;color:#93420f}
+
 /* Separate student and parent access on the right side of the staff portals. */
 @media(min-width:761px){
   #loginOverlay.login-started>#loginHome{grid-template-columns:repeat(4,minmax(0,1fr))}
