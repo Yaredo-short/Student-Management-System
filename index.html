@@ -3377,13 +3377,16 @@ async function loadStudentExamDashboard() {
       const submitted=['submitted','auto_submitted'].includes(exam.attempt_status);
       const attempt=exam.attempt_status==='submitted'?'Submitted':exam.attempt_status==='auto_submitted'?'Auto-submitted':exam.attempt_status==='in_progress'?'In progress':'Not started';
       const score=exam.score!==null && exam.score!==undefined?' · Score: '+Number(exam.score).toFixed(2)+' / '+Number(exam.max_score||0).toFixed(2):'';
+      const resultNotice=submitted && (exam.score===null || exam.score===undefined)
+        ? '<br><span style="color:#b45309;font-weight:700">Result is hidden. Your teacher or administrator has not released the score yet.</span>'
+        : '';
       const action=exam.availability==='available'&&!submitted
         ?'<button type="button" data-start-student-exam="'+esc(exam.id)+'">'+(exam.attempt_status==='in_progress'?'Continue exam':'Start exam')+'</button>'
         : '';
       return '<article class="announcement-card" style="background:#fff;margin:10px 0"><div class="toolbar" style="justify-content:space-between"><h4>'+esc(exam.title)+'</h4><span style="font-weight:800;color:'+color+'">'+availability+'</span></div>'+
         (exam.description?'<p>'+esc(exam.description)+'</p>':'')+
         '<p class="hint">Starts: '+esc(start.toLocaleString())+'<br>Ends: '+esc(end.toLocaleString())+
-        '<br>Duration: '+Number(exam.duration_minutes)+' minutes<br>Attempt: '+attempt+esc(score)+'</p>'+action+'</article>';
+        '<br>Duration: '+Number(exam.duration_minutes)+' minutes<br>Attempt: '+attempt+esc(score)+resultNotice+'</p>'+action+'</article>';
     }).join('');
   }catch(error){message.textContent='Could not load exams: '+error.message;}
 }
