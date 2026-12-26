@@ -586,6 +586,9 @@ th,td{overflow-wrap:anywhere}
   #loginOverlay>.login-card{margin-top:6px;margin-bottom:10px}
 }
 
+
+/* Remove instructional/helper hint copy throughout the application; keep live feedback and parent welcome. */
+.hint:not([aria-live]):not(#parentPortalWelcome){display:none!important}
 </style>
 </head>
 <body>
