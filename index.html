@@ -2274,7 +2274,7 @@ async function loadStaffExams() {
   $('examRows').innerHTML = staffExams.length ? staffExams.map(exam => {
     const cls = 'Grade ' + exam.grade + ' · ' + exam.section;
     const schedule = new Date(exam.starts_at).toLocaleString() + ' – ' + new Date(exam.ends_at).toLocaleString();
-    const canManage = currentRole === 'admin' || exam.created_by === currentProfile?.id;
+    const canManage = ['admin','teacher'].includes(currentRole); // staff_list_exams already scopes teachers to assigned classes.
     const removeButton = canManage && Number(exam.attempt_count || 0) === 0
       ? ' <button type="button" class="danger" data-delete-exam="' + esc(exam.id) + '">Remove</button>' : '';
     const actions = (exam.status === 'draft'
