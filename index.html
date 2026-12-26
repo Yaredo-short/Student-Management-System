@@ -59,7 +59,7 @@ form.data-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1
 .role-pill{display:inline-block;background:#e7f0ff;color:#12356b;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
 .login-overlay{position:fixed;inset:0;z-index:9999;background:#17365f;display:flex;align-items:center;justify-content:center;padding:20px;isolation:isolate}.login-banner-image{position:absolute!important;inset:0!important;width:100%!important;height:100vh!important;height:100dvh!important;min-height:100%!important;max-width:none!important;object-fit:cover!important;object-position:center center;z-index:-1!important;display:block!important;pointer-events:none}.login-overlay>*:not(.login-banner-image){position:relative;z-index:1}
 .login-overlay{flex-direction:column}.login-layout{width:100%;max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:stretch}.login-card{background:rgba(255,255,255,.96);backdrop-filter:blur(3px);padding:25px;border-radius:12px;width:100%;max-width:460px;box-shadow:0 10px 35px #0d244722}.login-card h2{color:#12356b}.login-card hr{border:0;border-top:1px solid #e2e8f0;margin:20px 0}
-.login-card h2{margin-top:0}.login-card button{width:100%}
+.login-card h2{margin-top:0}.login-card button{width:100%}.login-card .forgot-password-link{display:block;width:100%;margin:5px 0 8px;padding:7px 0;background:transparent;color:#174b91;text-align:center;text-decoration:underline;font-weight:700}
 #loginMessage{min-height:20px;color:#b42318;font-size:14px}#studentLoginMessage{min-height:20px;color:#b42318;background:#fee4e2;border:1px solid #fda29b;border-radius:8px;padding:10px;font-size:14px;font-weight:700;line-height:1.5}#studentLoginMessage:empty{display:none}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar button{white-space:nowrap}
 .staff-avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #dce8ff;background:#fff}
@@ -818,7 +818,7 @@ th,td{overflow-wrap:anywhere}
     <form id="loginForm">
       <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required>
       <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
-      <button id="loginButton" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p><button id="staffForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button>
+      <button id="loginButton" type="submit">Login</button><button id="staffForgotPassword" type="button" class="forgot-password-link">Forgot password?</button><p id="loginMessage" aria-live="polite"></p>
     </form>
   </section>
   <section id="studentLoginSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
@@ -828,7 +828,7 @@ th,td{overflow-wrap:anywhere}
       <label for="portalStudentId">Student ID</label><input id="portalStudentId" autocomplete="username" required>
       <label for="portalStudentPassword">Password</label><input id="portalStudentPassword" type="password" autocomplete="current-password" required>
       <button id="studentLoginButton" type="submit">Student Login</button>
-      <p id="studentLoginMessage" aria-live="polite"></p><button id="studentForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button><p id="studentRecoveryHelp" class="notice hidden" aria-live="polite">Student passwords use Student ID, not email. Please contact the school administrator. The admin can reset your password from Students → Edit student → New password. Your account and school records will remain linked.</p>
+      <button id="studentForgotPassword" type="button" class="forgot-password-link">Forgot password?</button><p id="studentLoginMessage" aria-live="polite"></p><p id="studentRecoveryHelp" class="notice hidden" aria-live="polite">Student passwords use Student ID, not email. Please contact the school administrator. The admin can reset your password from Students → Edit student → New password. Your account and school records will remain linked.</p>
     </form>
   </section>
   <section id="parentLoginSection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px">
@@ -838,7 +838,7 @@ th,td{overflow-wrap:anywhere}
       <label for="parentLoginPhone">Phone number</label><input id="parentLoginPhone" type="tel" autocomplete="username" placeholder="+2519..." required>
       <label for="parentLoginPassword">Password</label><input id="parentLoginPassword" type="password" autocomplete="current-password" required>
       <button id="parentLoginButton" type="submit">Parent Login</button>
-      <p id="parentLoginMessage" aria-live="polite"></p><button id="parentForgotPassword" type="button" style="background:transparent;color:#174b91;padding:6px 0;text-decoration:underline">Forgot password?</button><p id="parentRecoveryHelp" class="notice hidden" aria-live="polite">Parent accounts use a phone number, not an email address. Please contact the school administrator. The admin can reset your password in Students → Parent account management by saving a new password for your existing phone number. Your linked children will remain connected.</p>
+      <button id="parentForgotPassword" type="button" class="forgot-password-link">Forgot password?</button><p id="parentLoginMessage" aria-live="polite"></p><p id="parentRecoveryHelp" class="notice hidden" aria-live="polite">Parent accounts use a phone number, not an email address. Please contact the school administrator. The admin can reset your password in Students → Parent account management by saving a new password for your existing phone number. Your linked children will remain connected.</p>
     </form>
   </section>
   <section id="staffRecoverySection" class="hidden" style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:10px"><h3 style="margin-top:0;color:#12356b">Reset staff password</h3><p class="hint">Enter your registered staff email. We will send a secure password-reset link if the account is eligible.</p><form id="staffRecoveryForm"><label for="staffRecoveryEmail">Email address</label><input id="staffRecoveryEmail" type="email" autocomplete="email" required><button id="staffRecoveryButton" type="submit">Send reset link</button><p id="staffRecoveryMessage" aria-live="polite"></p><button id="backToLogin" type="button" style="background:#475569">Back to login</button></form></section>
