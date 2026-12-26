@@ -783,7 +783,7 @@ th,td{overflow-wrap:anywhere}
 #loginOverlay.login-form-mode .login-brand img{width:76px;height:76px;object-fit:contain}
 
 /* Clear return-to-portals control on every dedicated login form page. */
-#loginOverlay.login-form-mode #backToLoginHome{display:flex!important;align-items:center;justify-content:center;width:100%;max-width:220px;min-height:44px;margin:0 0 18px;padding:10px 16px;border:1px solid #c58b45;border-radius:10px;background:linear-gradient(110deg,#173b72,#2865ad)!important;color:#fff!important;font-weight:700;cursor:pointer}
+#loginOverlay.login-form-mode #backToLoginHome{display:flex!important;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:44px;margin:8px 0 0;padding:10px 16px;border:1px solid #c58b45;border-radius:10px;background:linear-gradient(110deg,#173b72,#2865ad)!important;color:#fff!important;font-weight:700;cursor:pointer}
 #loginOverlay.login-form-mode #backToLoginHome:hover{filter:brightness(1.12)}
 
 </style>
@@ -1453,6 +1453,8 @@ function showLogin(message = '') {
   $('studentLoginSection').classList.toggle('hidden', home || !isStudent);
   $('parentLoginSection').classList.toggle('hidden', home || !isParent);
   if (home) $('staffRecoverySection').classList.add('hidden');
+  const activeForgotLink = activeLoginPage === 'student' ? $('studentForgotPassword') : activeLoginPage === 'parent' ? $('parentForgotPassword') : $('staffForgotPassword');
+  if (activeForgotLink && $('backToLoginHome')) activeForgotLink.insertAdjacentElement('afterend', $('backToLoginHome'));
   $('loginMessage').textContent = message;
 }
 async function showDashboard(profile) {
