@@ -669,6 +669,19 @@ th,td{overflow-wrap:anywhere}
 #loginOverlay.login-started>#loginHome [data-login-page="parent"]{background:linear-gradient(135deg,#a95319,#df8a32)!important}
 #loginOverlay.login-started>#loginHome .login-role-card:hover{filter:brightness(1.1);transform:translateY(-2px)}
 
+/* Separate student and parent access on the right side of the staff portals. */
+@media(min-width:761px){
+  #loginOverlay.login-started>#loginHome{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #loginOverlay.login-started>#loginHome [data-login-page="vice_director"]{grid-column:3;grid-row:1}
+  #loginOverlay.login-started>#loginHome [data-login-page="student"]{grid-column:4;grid-row:1}
+  #loginOverlay.login-started>#loginHome [data-login-page="parent"]{grid-column:4;grid-row:2}
+}
+@media(max-width:760px){
+  #loginOverlay.login-started>#loginHome [data-login-page="vice_director"],
+  #loginOverlay.login-started>#loginHome [data-login-page="student"],
+  #loginOverlay.login-started>#loginHome [data-login-page="parent"]{grid-column:auto;grid-row:auto}
+}
+
 /* Compact portal tiles so the banner and school crest stay visible. */
 #loginOverlay.login-started>#loginHome{
   width:min(100%,1040px);padding:10px;margin:6px auto 14px;gap:9px;
