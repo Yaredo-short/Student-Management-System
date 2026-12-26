@@ -2507,7 +2507,7 @@ $('importExamPaperQuestions').addEventListener('click',async()=>{
   for(let i=0;i<cards.length;i++){
     const card=cards[i], q=importedExamPaperQuestions[i];
     q.text=card.querySelector('[data-import-text]').value.trim();
-    q.type=card.querySelector('[data-import-type]').value;
+    q.type='multiple_choice';
     q.points=Number(card.querySelector('[data-import-points]').value);
     q.options=card.querySelector('[data-import-options]').value.trim();
     q.answer=card.querySelector('[data-import-answer]').value.trim();
