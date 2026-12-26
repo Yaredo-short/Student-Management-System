@@ -2246,8 +2246,8 @@ function populateExamClassOptions() {
   const allowed = currentRole === 'admin' ? classes : classes.filter(cls =>
     teacherAssignments.some(a => a.class_id === cls.id && a.teacher_id === currentProfile?.id)
   );
-  $('examClass').innerHTML = '<option value="">Select class</option>' + allowed.map(cls =>
-    '<option value="' + esc(cls.id) + '">Grade ' + esc(cls.grade) + ' · ' + esc(cls.section) + ' (' + esc(cls.academic_year) + ')</option>'
+  $('examClass').innerHTML = '<option value="">Select class / department</option>' + allowed.map(cls =>
+    '<option value="' + esc(cls.id) + '">' + esc(classLabel(cls)) + '</option>'
   ).join('');
 }
 function resetExamForm() {
