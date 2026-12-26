@@ -1087,7 +1087,6 @@ th,td{overflow-wrap:anywhere}
 
   <section id="examAnalysis" class="panel">
     <h2>Examination Result Analysis</h2>
-    <p class="hint">Live analysis from saved Supabase marks. Incomplete results remain pending and are not treated as zero. Students without a recorded sex appear as “Not recorded”; update their registration details to complete the gender breakdown. When all years or semesters are selected, the latest available result per student is shown.</p>
     <div class="data-form">
       <div><label for="analysisClass">Class / Subject</label><select id="analysisClass"><option value="">All classes</option></select></div>
       <div><label for="analysisYear">Academic year</label><select id="analysisYear"><option value="">All years</option></select></div>
@@ -1957,7 +1956,7 @@ function renderExamAnalysis(){
  set('analysisAppeared',data.appeared);set('analysisGenderAppeared','Male '+data.appearedSex.male+' · Female '+data.appearedSex.female+' · Not recorded '+data.appearedSex.unknown);
  set('analysisComplete',data.complete);set('analysisPending','Pending '+data.pending);set('analysisAverage',data.average===null?'—':data.average.toFixed(2)+'%');
  set('analysisLow',data.low+' ('+pct(data.low)+')');set('analysisMiddle',data.middle+' ('+pct(data.middle)+')');set('analysisHigh',data.high+' ('+pct(data.high)+')');set('analysisAbove50',data.above50);set('analysisAbove50Pct',pct(data.above50)+' of complete results');
- $('analysisMessage').textContent='Analysis updated. Only aggregate statistics and department-level results are displayed.';
+ $('analysisMessage').textContent='';
  return data;
 }
 function exportExamAnalysisExcel(){
