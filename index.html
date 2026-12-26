@@ -724,6 +724,21 @@ th,td{overflow-wrap:anywhere}
   #loginOverlay.login-started>#loginHome .login-role-card small{font-size:9px}
 }
 
+
+/* FINAL desktop portal layout: keep the middle of the banner completely clear. */
+@media(min-width:761px){
+  #loginOverlay.login-started>#loginHome{
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    grid-auto-flow:row;gap:10px;
+  }
+  #loginOverlay.login-started>#loginHome [data-login-page="admin"]{grid-column:1!important;grid-row:1!important}
+  #loginOverlay.login-started>#loginHome [data-login-page="teacher"]{grid-column:2!important;grid-row:1!important}
+  #loginOverlay.login-started>#loginHome [data-login-page="vice_director"]{grid-column:1!important;grid-row:2!important}
+  #loginOverlay.login-started>#loginHome [data-login-page="student"]{grid-column:5!important;grid-row:1!important}
+  #loginOverlay.login-started>#loginHome [data-login-page="parent"]{grid-column:5!important;grid-row:2!important}
+}
+
 </style>
 </head>
 <body>
