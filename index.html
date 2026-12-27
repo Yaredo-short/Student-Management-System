@@ -893,7 +893,7 @@ tbody tr:hover td{background:#f8fbff}
 
 </head>
 <body>
-<div id="google_translate_element" aria-hidden="true"></div>
+
 <header><div id="dashboardMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="head">
   <div class="school-brand"><img class="school-brand-logo" src="public/hidase-logo.png" alt="Hidase Lideta school logo"><div><h1>Hidase Lideta Secondary School</h1><p id="welcomeText">Student Management System · Academic Year 2019 E.C. / 2026</p></div></div>
   <div class="toolbar"><label for="siteLanguageSelect" class="language-label">Language</label><select id="siteLanguageSelect" aria-label="Website language" title="Choose website language" class="site-language-select"><option value="en">English</option><option value="am">አማርኛ</option><option value="om">Afaan Oromoo</option></select><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
@@ -1481,70 +1481,232 @@ tbody tr:hover td{background:#f8fbff}
 <style>
 .site-language-select{min-height:40px;max-width:155px;padding:8px 30px 8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#12356b;font-weight:700;font-size:14px}
 .language-label{font-size:13px;font-weight:700;color:var(--hl-muted,#475569)}
-/* Keep Google's helper mounted and measurable; hiding it with a 1px box can prevent its selector from initializing. */
-#google_translate_element{position:fixed;left:-10000px;top:0;width:300px;height:60px;overflow:visible;z-index:-1}
-.goog-te-banner-frame,.skiptranslate iframe{visibility:hidden!important;display:none!important}
-body{top:0!important}
-.goog-logo-link,.goog-te-gadget span{display:none!important}
 @media(max-width:700px){.site-language-select{max-width:125px;min-height:38px}.language-label{display:none}}
 </style>
 <script>
 (function(){
-  var select=null, retryTimer=null, attempts=0, maxAttempts=60;
-  function getCombo(){return document.querySelector('#google_translate_element select.goog-te-combo')||document.querySelector('select.goog-te-combo');}
-  function setStatus(message){if(select)select.title=message;}
-  function applyLanguage(){
-    select=select||document.getElementById('siteLanguageSelect');
-    if(!select)return;
-    var lang=select.value||'en';
-    var combo=getCombo();
-    if(!combo){
-      if(attempts++<maxAttempts){clearTimeout(retryTimer);retryTimer=setTimeout(applyLanguage,500);}
-      else setStatus('Translation service did not load. Check your internet connection and refresh.');
-      return;
+  const dictionaries = {
+    am: {
+      "Language":"ቋንቋ","English":"እንግሊዝኛ","Afaan Oromoo":"አፋን ኦሮሞ","Hidase Lideta Secondary School":"ሂዳሴ ልደታ ሁለተኛ ደረጃ ትምህርት ቤት",
+      "Student Management System · Academic Year 2019 E.C. / 2026":"የተማሪዎች አስተዳደር ስርዓት · የትምህርት ዘመን 2019 ዓ.ም. / 2026",
+      "Upload picture":"ፎቶ ጫን","Log out":"ውጣ","LOGIN":"ግባ","Choose your portal to continue":"ለመቀጠል የመግቢያ ክፍልዎን ይምረጡ",
+      "← Back to school home":"← ወደ ትምህርት ቤቱ መነሻ ተመለስ","← Back to Portals":"← ወደ መግቢያ ክፍሎች ተመለስ",
+      "Welcome to the Hidase Lideta Secondary School digital portal.":"ወደ ሂዳሴ ልደታ ሁለተኛ ደረጃ ትምህርት ቤት ዲጂታል ፖርታል እንኳን በደህና መጡ።",
+      "Choose your secure portal to continue.":"ለመቀጠል የደህንነት መግቢያዎን ይምረጡ።","Admin Portal":"የአስተዳዳሪ መግቢያ","School management":"የትምህርት ቤት አስተዳደር",
+      "Teacher Portal":"የመምህራን መግቢያ","Classes, marks and attendance":"ክፍሎች፣ ውጤቶች እና ክትትል","Vice Director Portal":"የምክትል ዳይሬክተር መግቢያ",
+      "Grade 11–12 analysis":"የ11ኛ–12ኛ ክፍል ትንተና","Student Portal":"የተማሪ መግቢያ","Personal results and exams":"የግል ውጤቶች እና ፈተናዎች",
+      "Parent Portal":"የወላጅ መግቢያ","Children's school progress":"የልጆች የትምህርት እድገት","Staff":"ሰራተኛ","Student":"ተማሪ","Parent":"ወላጅ",
+      "Staff Login":"የሰራተኛ መግቢያ","Sign in with your registered account email and password.":"በተመዘገበው ኢሜይልና የይለፍ ቃል ይግቡ።",
+      "Email address":"የኢሜይል አድራሻ","Password":"የይለፍ ቃል","Login":"ግባ","Forgot password?":"የይለፍ ቃል ረሱ?",
+      "Student Login":"የተማሪ መግቢያ","Students: sign in with your Student ID and password.":"ተማሪዎች፦ በተማሪ መለያ ቁጥርና የይለፍ ቃል ይግቡ።",
+      "Student ID":"የተማሪ መለያ ቁጥር","Parent Login":"የወላጅ መግቢያ","Parents: sign in using your registered phone number and password.":"ወላጆች፦ በተመዘገበው ስልክ ቁጥርና የይለፍ ቃል ይግቡ።",
+      "Phone number":"ስልክ ቁጥር","Reset staff password":"የሰራተኛ የይለፍ ቃል ዳግም አዘጋጅ","Send reset link":"የዳግም ማስጀመሪያ ሊንክ ላክ",
+      "Back to login":"ወደ መግቢያ ተመለስ","Choose a new staff password":"አዲስ የሰራተኛ የይለፍ ቃል ይምረጡ",
+      "New password":"አዲስ የይለፍ ቃል","Confirm password":"የይለፍ ቃሉን ያረጋግጡ","Save new password":"አዲሱን የይለፍ ቃል አስቀምጥ",
+      "Student Results Portal":"የተማሪ ውጤት መመልከቻ","Change password":"የይለፍ ቃል ቀይር","Welcome":"እንኳን ደህና መጡ",
+      "Class":"ክፍል","Academic year":"የትምህርት ዘመን","Current password":"የአሁኑ የይለፍ ቃል","Cancel":"ሰርዝ",
+      "School announcements":"የትምህርት ቤት ማስታወቂያዎች","Refresh":"አድስ","Loading...":"በመጫን ላይ...",
+      "My Online Exams":"የመስመር ላይ ፈተናዎቼ","Published exams for your class.":"ለክፍልዎ የታተሙ ፈተናዎች።","Refresh exams":"ፈተናዎችን አድስ",
+      "Exam":"ፈተና","Submit exam":"ፈተናውን አስገባ","My examination results":"የፈተና ውጤቶቼ","Semester":"ሴሚስተር",
+      "Module 1":"ሞጁል 1","Module 2":"ሞጁል 2","Module 3":"ሞጁል 3","Weighted total / 100":"የተመዘነ ድምር / 100",
+      "My attendance history":"የክትትል ታሪኬ","Present":"ተገኝቷል","Absent":"ቀርቷል","Late":"ዘግይቷል",
+      "Date":"ቀን","Status":"ሁኔታ","Print / Save PDF":"አትም / PDF አስቀምጥ","Student information":"የተማሪ መረጃ",
+      "Student full name":"የተማሪ ሙሉ ስም","Grade / Section":"ክፍል / ሴክሽን","Attendance rate":"የመገኘት መጠን",
+      "Academic performance":"የትምህርት አፈጻጸም","Year":"ዓመት","Weighted total":"የተመዘነ ድምር",
+      "Performance":"አፈጻጸም","No marks available.":"ምንም ውጤት የለም።","Signature and date":"ፊርማ እና ቀን",
+      "School Dashboard":"የትምህርት ቤት ዳሽቦርድ","Manage student records, daily attendance, and examination results in one place.":"የተማሪ መዝገቦችን፣ ዕለታዊ ክትትልን እና የፈተና ውጤቶችን በአንድ ቦታ ያስተዳድሩ።",
+      "Academic Year":"የትምህርት ዘመን","Registered students":"የተመዘገቡ ተማሪዎች","Student records":"የተማሪ መዝገቦች",
+      "Attendance records":"የክትትል መዝገቦች","Menu":"ምናሌ","Students":"ተማሪዎች","Attendance":"ክትትል","Marks":"ውጤቶች",
+      "Exam Analysis":"የፈተና ትንተና","Teacher assignments":"የመምህራን ምደባ","Account & Passwords":"መለያ እና የይለፍ ቃላት",
+      "Schedules & Locks":"መርሃ ግብሮች እና መቆለፊያዎች","Admin Activity Log":"የአስተዳዳሪ እንቅስቃሴ መዝገብ",
+      "Parent Notifications":"የወላጅ ማሳወቂያዎች","School Announcements":"የትምህርት ቤት ማስታወቂያዎች","Exams":"ፈተናዎች",
+      "Publish examination marks":"የፈተና ውጤቶችን አትም","Select class":"ክፍል ይምረጡ","Semester 1":"1ኛ ሴሚስተር","Semester 2":"2ኛ ሴሚስተር",
+      "Publish marks to parents":"ውጤቶችን ለወላጆች አሳውቅ","Send school announcement":"የትምህርት ቤት ማስታወቂያ ላክ",
+      "Announcement title":"የማስታወቂያ ርዕስ","Message":"መልዕክት","Send to all parents":"ለሁሉም ወላጆች ላክ",
+      "Title":"ርዕስ","Priority":"ቅድሚያ","Normal notice":"መደበኛ ማስታወቂያ","Urgent notice (red highlight)":"አስቸኳይ ማስታወቂያ (በቀይ የተለየ)",
+      "Publish announcement":"ማስታወቂያውን አትም","Online Exit Examination System":"የመስመር ላይ መውጫ ፈተና ስርዓት",
+      "Create a new exam":"አዲስ ፈተና ፍጠር","Exam title":"የፈተና ርዕስ","Duration (minutes)":"የፈተና ቆይታ (ደቂቃ)",
+      "Start date and time":"የመጀመሪያ ቀን እና ሰዓት","End date and time":"የመጨረሻ ቀን እና ሰዓት",
+      "Instructions / description":"መመሪያ / መግለጫ","Show score after student submits":"ተማሪው ካስገባ በኋላ ውጤቱን አሳይ",
+      "Save exam draft":"የፈተና ረቂቅ አስቀምጥ","Question editor":"የጥያቄ አርታዒ",
+      "Import question paper (PDF or Word)":"የፈተና ወረቀት አስገባ (PDF ወይም Word)","Question paper file":"የፈተና ወረቀት ፋይል",
+      "Only multiple-choice questions (A–D) are accepted.":"ባለብዙ ምርጫ ጥያቄዎች (A–D) ብቻ ይፈቀዳሉ።",
+      "Extract and organize":"አውጣ እና አደራጅ","Save reviewed questions to exam":"የተገመገሙ ጥያቄዎችን ወደ ፈተናው አስቀምጥ",
+      "Clear review":"ግምገማውን አጽዳ","Question":"ጥያቄ","Question type":"የጥያቄ አይነት","Points":"ነጥቦች",
+      "Correct answer":"ትክክለኛ መልስ","Add question":"ጥያቄ ጨምር","Type":"አይነት","Action":"ተግባር",
+      "Exams and quizzes":"ፈተናዎች እና ጥያቄ ፈተናዎች","Schedule":"የጊዜ ሰሌዳ","Duration":"ቆይታ","Questions":"ጥያቄዎች","Actions":"ተግባራት",
+      "Exam Results Report":"የፈተና ውጤት ሪፖርት","Select exam":"ፈተና ይምረጡ","View results":"ውጤቶችን ይመልከቱ",
+      "Student name":"የተማሪ ስም","Attempt status":"የሙከራ ሁኔታ","Score":"ውጤት","Submitted at":"የቀረበበት ጊዜ",
+      "Refresh activity":"እንቅስቃሴን አድስ","Date & time":"ቀን እና ሰዓት","Record":"መዝገብ","Changed fields":"የተቀየሩ መስኮች",
+      "Account & Password Management":"መለያ እና የይለፍ ቃል አስተዳደር","Add a new teacher":"አዲስ መምህር ጨምር",
+      "Teacher full name":"የመምህር ሙሉ ስም","Teacher email":"የመምህር ኢሜይል","Create teacher account":"የመምህር መለያ ፍጠር",
+      "Full name":"ሙሉ ስም","Email":"ኢሜይል","Search by name, email, Student ID or phone":"በስም፣ ኢሜይል፣ የተማሪ መለያ ወይም ስልክ ፈልግ",
+      "Account type":"የመለያ አይነት","Name":"ስም","Edit":"አርትዕ","Remove":"አስወግድ","Save":"አስቀምጥ","Delete":"ሰርዝ",
+      "Mark-entry schedule & student deactivation":"የውጤት መግቢያ መርሃ ግብር እና የተማሪ ማቦዘን",
+      "Set class mark-entry dates":"የክፍል ውጤት መግቢያ ቀናት አዘጋጅ","Opening date and time":"የመክፈቻ ቀን እና ሰዓት",
+      "Closing date and time":"የመዝጊያ ቀን እና ሰዓት","Lock this class manually":"ይህን ክፍል በእጅ ቆልፍ",
+      "Save schedule":"መርሃ ግብሩን አስቀምጥ","Unlock / Reopen":"ክፈት / እንደገና ክፈት",
+      "Performance Dashboard":"የአፈጻጸም ዳሽቦርድ","Class average":"የክፍል አማካይ","Students with complete marks":"ሙሉ ውጤት ያላቸው ተማሪዎች",
+      "Top-performing students":"ከፍተኛ አፈጻጸም ያሳዩ ተማሪዎች","Rank":"ደረጃ","Student registration":"የተማሪ ምዝገባ",
+      "Grade / Class":"ክፍል","Sex":"ጾታ","Select sex":"ጾታ ይምረጡ","Male":"ወንድ","Female":"ሴት","Age":"ዕድሜ",
+      "Student ID / Code":"የተማሪ መለያ / ኮድ","Add student":"ተማሪ ጨምር","Parent account management":"የወላጅ መለያ አስተዳደር",
+      "Link child":"ልጅ አገናኝ","Save parent account":"የወላጅ መለያ አስቀምጥ","Search students":"ተማሪዎችን ፈልግ",
+      "Filter by class":"በክፍል አጣራ","All classes":"ሁሉም ክፍሎች","Grade":"ክፍል","Section":"ሴክሽን",
+      "Bulk daily attendance":"የቡድን ዕለታዊ ክትትል","Mark all Present":"ሁሉንም ተገኝቷል ብለህ ምልክት አድርግ",
+      "Mark all Absent":"ሁሉንም ቀርቷል ብለህ ምልክት አድርግ","Save all attendance":"ሁሉንም ክትትል አስቀምጥ",
+      "Student Marks Management":"የተማሪ ውጤት አስተዳደር","Calculate and save":"አስላ እና አስቀምጥ",
+      "Bulk mark entry":"የቡድን ውጤት ማስገቢያ","Save all entered marks":"የገቡትን ውጤቶች ሁሉ አስቀምጥ",
+      "Submit final marks & lock class":"የመጨረሻ ውጤቶችን አስገባ እና ክፍሉን ቆልፍ",
+      "Export PDF":"PDF አውጣ","Export Excel":"Excel አውጣ","Examination Result Analysis":"የፈተና ውጤት ትንተና",
+      "All years":"ሁሉም ዓመታት","All semesters":"ሁሉም ሴሚስተሮች","Refresh analysis":"ትንተናውን አድስ",
+      "Smart Performance Insights":"ብልህ የአፈጻጸም ግንዛቤዎች","Export Excel (.xlsx)":"Excel (.xlsx) አውጣ",
+      "Assign class":"ክፍል መድብ","No assignments yet.":"ገና ምደባ የለም።",
+      "Select class / department":"ክፍል / ዘርፍ ይምረጡ","Remove Results":"ውጤቶችን አስወግድ","Remove Exam":"ፈተናውን አስወግድ",
+      "Manage questions":"ጥያቄዎችን አስተዳድር","Edit schedule":"መርሃ ግብር አርትዕ","Publish":"አትም","Close exam":"ፈተናውን ዝጋ",
+      "Closed":"ተዘግቷል","Multiple choice":"ባለብዙ ምርጫ","Question text":"የጥያቄ ጽሑፍ",
+      "Result is hidden. Your teacher or administrator has not released the score yet.":"ውጤቱ ተደብቋል። መምህርዎ ወይም አስተዳዳሪው ውጤቱን ገና አልፈቀዱም።",
+      "No questions yet. Add the first question above.":"ገና ጥያቄ የለም። ከላይ የመጀመሪያውን ጥያቄ ያክሉ።",
+      "No students found.":"ምንም ተማሪ አልተገኘም።","No marks recorded in the database yet.":"በዳታቤዙ ውስጥ ገና ውጤት አልተመዘገበም።"
+    },
+    om: {
+      "Language":"Afaan","English":"Ingiliffa","አማርኛ":"Afaan Amaaraa","Afaan Oromoo":"Afaan Oromoo","Hidase Lideta Secondary School":"Mana Barumsaa Sadarkaa Lammaffaa Hidase Lideta",
+      "Student Management System · Academic Year 2019 E.C. / 2026":"Sirna Bulchiinsa Barattootaa · Bara Barnootaa 2019 E.C. / 2026",
+      "Upload picture":"Suuraa olkaa'i","Log out":"Ba'i","LOGIN":"SEENI","Choose your portal to continue":"Itti fufuuf bakka seensaa kee filadhu",
+      "← Back to school home":"← Gara fuula jalqabaa mana barumsaa deebi'i","← Back to Portals":"← Gara bakka seensaa deebi'i",
+      "Welcome to the Hidase Lideta Secondary School digital portal.":"Gara poortaalii dijitaalaa Mana Barumsaa Sadarkaa Lammaffaa Hidase Lideta baga nagaan dhuftan.",
+      "Choose your secure portal to continue.":"Itti fufuuf poortaalii nageenya qabu filadhu.","Admin Portal":"Poortaalii Bulchiinsaa","School management":"Bulchiinsa mana barumsaa",
+      "Teacher Portal":"Poortaalii Barsiisaa","Classes, marks and attendance":"Kutaa, qabxii fi hordoffii","Vice Director Portal":"Poortaalii Itti Aanaa Daayirektaraa",
+      "Grade 11–12 analysis":"Xiinxala kutaa 11–12","Student Portal":"Poortaalii Barataa","Personal results and exams":"Bu'aa dhuunfaa fi qormaata",
+      "Parent Portal":"Poortaalii Maatii","Children's school progress":"Guddina barnoota ijoollee","Staff":"Hojjetaa","Student":"Barataa","Parent":"Maatii",
+      "Staff Login":"Seensa Hojjetaa","Sign in with your registered account email and password.":"Imeelii galmaa'een fi jecha darbii keetiin seeni.",
+      "Email address":"Teessoo imeelii","Password":"Jecha darbii","Login":"Seeni","Forgot password?":"Jecha darbii irraanfatte?",
+      "Student Login":"Seensa Barataa","Students: sign in with your Student ID and password.":"Barattoota: Lakkoofsa Eenyummaa Barataa fi jecha darbii keessaniin seenaa.",
+      "Student ID":"Lakkoofsa Eenyummaa Barataa","Parent Login":"Seensa Maatii","Parents: sign in using your registered phone number and password.":"Maatii: Lakkoofsa bilbilaa galmaa'een fi jecha darbii keessaniin seenaa.",
+      "Phone number":"Lakkoofsa bilbilaa","Reset staff password":"Jecha darbii hojjetaa haaromsi","Send reset link":"Liinkii haaromsaa ergi",
+      "Back to login":"Gara seensaatti deebi'i","Choose a new staff password":"Jecha darbii hojjetaa haaraa filadhu",
+      "New password":"Jecha darbii haaraa","Confirm password":"Jecha darbii mirkaneessi","Save new password":"Jecha darbii haaraa olkaa'i",
+      "Student Results Portal":"Poortaalii Bu'aa Barataa","Change password":"Jecha darbii jijjiiri","Welcome":"Baga nagaan dhuftan",
+      "Class":"Kutaa","Academic year":"Bara barnootaa","Current password":"Jecha darbii ammaa","Cancel":"Dhiisi",
+      "School announcements":"Beeksisa mana barumsaa","Refresh":"Haaromsi","Loading...":"Fe'aa jira...",
+      "My Online Exams":"Qormaatawwan Koo Toora Interneetii","Published exams for your class.":"Qormaatawwan kutaa keessaniif maxxanfaman.","Refresh exams":"Qormaata haaromsi",
+      "Exam":"Qormaata","Submit exam":"Qormaata galchi","My examination results":"Bu'aa qormaata koo","Semester":"Semisteera",
+      "Module 1":"Moojuulii 1","Module 2":"Moojuulii 2","Module 3":"Moojuulii 3","Weighted total / 100":"Ida'ama ulfaatina / 100",
+      "My attendance history":"Seenaa argamuu koo","Present":"Argame","Absent":"Hin argamne","Late":"Ture",
+      "Date":"Guyyaa","Status":"Haala","Print / Save PDF":"Maxxansi / PDF olkaa'i","Student information":"Odeeffannoo barataa",
+      "Student full name":"Maqaa guutuu barataa","Grade / Section":"Kutaa / Garee","Attendance rate":"Sadarkaa argamuu",
+      "Academic performance":"Raawwii barnootaa","Year":"Waggaa","Weighted total":"Ida'ama ulfaatina",
+      "Performance":"Raawwii","No marks available.":"Qabxiin hin jiru.","Signature and date":"Mallattoo fi guyyaa",
+      "School Dashboard":"Daashboordii Mana Barumsaa","Manage student records, daily attendance, and examination results in one place.":"Galmee barattootaa, argamuu guyyaa guyyaa fi bu'aa qormaataa bakka tokkotti bulchi.",
+      "Academic Year":"Bara Barnootaa","Registered students":"Barattoota galmaa'an","Student records":"Galmee barattootaa",
+      "Attendance records":"Galmee argamuu","Menu":"Baafata","Students":"Barattoota","Attendance":"Argamuu","Marks":"Qabxii",
+      "Exam Analysis":"Xiinxala Qormaataa","Teacher assignments":"Ramaddii barsiisotaa","Account & Passwords":"Herrega fi Jechoota Darbii",
+      "Schedules & Locks":"Sagantaalee fi Cufamoota","Admin Activity Log":"Galmee hojii bulchiinsaa",
+      "Parent Notifications":"Beeksisa maatii","School Announcements":"Beeksisa Mana Barumsaa","Exams":"Qormaatawwan",
+      "Publish examination marks":"Qabxii qormaataa maxxansi","Select class":"Kutaa filadhu","Semester 1":"Semisteera 1","Semester 2":"Semisteera 2",
+      "Publish marks to parents":"Qabxii maatiif maxxansi","Send school announcement":"Beeksisa mana barumsaa ergi",
+      "Announcement title":"Mata-duree beeksisaa","Message":"Ergaa","Send to all parents":"Maatii hundaaf ergi",
+      "Title":"Mata-duree","Priority":"Dursa","Normal notice":"Beeksisa idilee","Urgent notice (red highlight)":"Beeksisa ariifachiisaa (halluu diimaa)",
+      "Publish announcement":"Beeksisa maxxansi","Online Exit Examination System":"Sirna Qormaata Xumuraa Toora Interneetii",
+      "Create a new exam":"Qormaata haaraa uumi","Exam title":"Mata-duree qormaataa","Duration (minutes)":"Yeroo (daqiiqaa)",
+      "Start date and time":"Guyyaa fi sa'aatii jalqabaa","End date and time":"Guyyaa fi sa'aatii xumuraa",
+      "Instructions / description":"Qajeelfama / ibsa","Show score after student submits":"Barataan erga galchee booda qabxii agarsiisi",
+      "Save exam draft":"Qormaata wixinee olkaa'i","Question editor":"Gulaalaa gaaffii",
+      "Import question paper (PDF or Word)":"Waraqaa qormaataa galchi (PDF yookaan Word)","Question paper file":"Faayila waraqaa qormaataa",
+      "Only multiple-choice questions (A–D) are accepted.":"Gaaffii filannoo hedduu (A–D) qofa ni fudhatama.",
+      "Extract and organize":"Baasi fi qindeessi","Save reviewed questions to exam":"Gaaffiiwwan ilaalaman qormaata keessatti olkaa'i",
+      "Clear review":"Ilaalcha qulqulleessi","Question":"Gaaffii","Question type":"Gosa gaaffii","Points":"Qabxii",
+      "Correct answer":"Deebii sirrii","Add question":"Gaaffii dabali","Type":"Gosa","Action":"Gocha",
+      "Exams and quizzes":"Qormaatawwanii fi qormaata gabaabaa","Schedule":"Sagantaa","Duration":"Yeroo","Questions":"Gaaffiiwwan","Actions":"Gochaalee",
+      "Exam Results Report":"Gabaasa Bu'aa Qormaataa","Select exam":"Qormaata filadhu","View results":"Bu'aa ilaali",
+      "Student name":"Maqaa barataa","Attempt status":"Haala yaalii","Score":"Qabxii","Submitted at":"Yeroo galfame",
+      "Refresh activity":"Gocha haaromsi","Date & time":"Guyyaa fi sa'aatii","Record":"Galmee","Changed fields":"Dirreewwan jijjiiraman",
+      "Account & Password Management":"Bulchiinsa Herregaa fi Jecha Darbii","Add a new teacher":"Barsiisaa haaraa dabali",
+      "Teacher full name":"Maqaa guutuu barsiisaa","Teacher email":"Imeelii barsiisaa","Create teacher account":"Herrega barsiisaa uumi",
+      "Full name":"Maqaa guutuu","Email":"Imeelii","Search by name, email, Student ID or phone":"Maqaa, imeelii, ID barataa yookaan bilbilaatiin barbaadi",
+      "Account type":"Gosa herregaa","Name":"Maqaa","Edit":"Gulaali","Remove":"Haqi","Save":"Olkaa'i","Delete":"Balleessi",
+      "Mark-entry schedule & student deactivation":"Sagantaa galmee qabxii fi hojii irraa kaasuu barataa",
+      "Set class mark-entry dates":"Guyyaa galmee qabxii kutaa murteessi","Opening date and time":"Guyyaa fi sa'aatii banuu",
+      "Closing date and time":"Guyyaa fi sa'aatii cufuu","Lock this class manually":"Kutaa kana harkaan cufi",
+      "Save schedule":"Sagantaa olkaa'i","Unlock / Reopen":"Hiiki / Irra deebi'ii bani",
+      "Performance Dashboard":"Daashboordii Raawwii","Class average":"Giddugaleessa kutaa","Students with complete marks":"Barattoota qabxii guutuu qaban",
+      "Top-performing students":"Barattoota raawwii olaanaa qaban","Rank":"Sadarkaa","Student registration":"Galmee barataa",
+      "Grade / Class":"Kutaa","Sex":"Saala","Select sex":"Saala filadhu","Male":"Dhiira","Female":"Dubartii","Age":"Umurii",
+      "Student ID / Code":"ID / Koodii barataa","Add student":"Barataa dabali","Parent account management":"Bulchiinsa herrega maatii",
+      "Link child":"Mucaa walqabsiisi","Save parent account":"Herrega maatii olkaa'i","Search students":"Barattoota barbaadi",
+      "Filter by class":"Kutaan calali","All classes":"Kutaa hunda","Grade":"Sadarkaa","Section":"Kutaa",
+      "Bulk daily attendance":"Argamuu guyyaa guyyaa gareedhaan","Mark all Present":"Hunda Argame jedhii mallatteessi",
+      "Mark all Absent":"Hunda Hin argamne jedhii mallatteessi","Save all attendance":"Argamuu hunda olkaa'i",
+      "Student Marks Management":"Bulchiinsa Qabxii Barattootaa","Calculate and save":"Herregi fi olkaa'i",
+      "Bulk mark entry":"Galmee qabxii gareedhaan","Save all entered marks":"Qabxii galfame hunda olkaa'i",
+      "Submit final marks & lock class":"Qabxii xumuraa galchi fi kutaa cufi",
+      "Export PDF":"PDF baasi","Export Excel":"Excel baasi","Examination Result Analysis":"Xiinxala Bu'aa Qormaataa",
+      "All years":"Waggaa hunda","All semesters":"Semisteera hunda","Refresh analysis":"Xiinxala haaromsi",
+      "Smart Performance Insights":"Hubannoo Raawwii Qulqulluu","Export Excel (.xlsx)":"Excel (.xlsx) baasi",
+      "Assign class":"Kutaa ramadi","No assignments yet.":"Ammaaf ramaddiin hin jiru.",
+      "Select class / department":"Kutaa / damee filadhu","Remove Results":"Bu'aa haqi","Remove Exam":"Qormaata haqi",
+      "Manage questions":"Gaaffiiwwan bulchi","Edit schedule":"Sagantaa gulaali","Publish":"Maxxansi","Close exam":"Qormaata cufi",
+      "Closed":"Cufame","Multiple choice":"Filannoo hedduu","Question text":"Barreeffama gaaffii",
+      "Result is hidden. Your teacher or administrator has not released the score yet.":"Bu'aan dhokateera. Barsiisaan yookaan bulchaan qabxii hin gadhiisne.",
+      "No questions yet. Add the first question above.":"Ammaaf gaaffiin hin jiru. Gaaffii jalqabaa armaan olitti dabali.",
+      "No students found.":"Barataan hin argamne.","No marks recorded in the database yet.":"Kuusaa deetaa keessatti qabxiin ammatti hin galmoofne."
     }
-    var option=null;
-    for(var i=0;i<combo.options.length;i++){
-      var value=combo.options[i].value;
-      if(lang==='en'?(value===''||value==='en'):(value==='en|'+lang||value.endsWith('|'+lang))){option=combo.options[i];break;}
-    }
-    if(!option){
-      if(attempts++<maxAttempts){clearTimeout(retryTimer);retryTimer=setTimeout(applyLanguage,500);}
-      else setStatus('This language is not available from the translation service.');
-      return;
-    }
-    combo.value=option.value;
-    combo.dispatchEvent(new Event('change',{bubbles:true}));
-    document.documentElement.lang=lang;
-    setStatus('Language: '+select.options[select.selectedIndex].text);
-    attempts=0;
-    clearTimeout(retryTimer);
-  }
-  window.googleTranslateElementInit=function(){
-    if(!(window.google&&google.translate&&google.translate.TranslateElement))return;
-    new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,am,om',autoDisplay:false, multilanguagePage:true},'google_translate_element');
-    window.__hlGoogleTranslateReady=true;
-    attempts=0;
-    setTimeout(applyLanguage,300);
   };
-  window.__hlApplyLanguage=applyLanguage;
-  document.addEventListener('DOMContentLoaded',function(){
-    select=document.getElementById('siteLanguageSelect');
-    if(!select)return;
-    try{
-      var saved=localStorage.getItem('hl_site_language');
-      if(saved&&['en','am','om'].indexOf(saved)!==-1)select.value=saved;
-    }catch(e){}
-    select.addEventListener('change',function(){
-      try{localStorage.setItem('hl_site_language',select.value);}catch(e){}
-      attempts=0;
-      applyLanguage();
+  const originalNodes=new WeakMap(), originalAttrs=new WeakMap();
+  let active='en', observer=null;
+  function translateNode(node){
+    if(node.nodeType===Node.TEXT_NODE){
+      if(!originalNodes.has(node)) originalNodes.set(node,node.nodeValue);
+      const original=originalNodes.get(node), trimmed=original.trim();
+      const translated=dictionaries[active]&&dictionaries[active][trimmed];
+      if(translated!==undefined) node.nodeValue=original.replace(trimmed,translated);
+      else if(active==='en') node.nodeValue=original;
+      return;
+    }
+    if(node.nodeType!==Node.ELEMENT_NODE)return;
+    if(['SCRIPT','STYLE','TEXTAREA','INPUT','OPTION'].includes(node.tagName)){
+      if(node.tagName==='OPTION' && node.parentElement && node.parentElement.id==='siteLanguageSelect') return;
+      if(node.tagName!=='OPTION')return;
+    }
+    if(node.matches && node.matches('#siteLanguageSelect'))return;
+    const attrs=['placeholder','title','aria-label'];
+    attrs.forEach(attr=>{
+      if(!node.hasAttribute(attr))return;
+      let saved=originalAttrs.get(node); if(!saved){saved={};originalAttrs.set(node,saved);}
+      if(saved[attr]===undefined)saved[attr]=node.getAttribute(attr);
+      const value=saved[attr], translated=dictionaries[active]&&dictionaries[active][value];
+      if(translated!==undefined)node.setAttribute(attr,translated);
+      else if(active==='en')node.setAttribute(attr,value);
     });
-    if(select.value!=='en')setTimeout(applyLanguage,1000);
+    Array.from(node.childNodes).forEach(translateNode);
+  }
+  function apply(lang){
+    active=lang;
+    if(observer)observer.disconnect();
+    translateNode(document.body);
+    document.documentElement.lang=lang;
+    try{localStorage.setItem('hl_site_language',lang);}catch(e){}
+    if(observer)observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    const selector=document.getElementById('siteLanguageSelect');
+    if(!selector)return;
+    let saved='en';try{saved=localStorage.getItem('hl_site_language')||'en';}catch(e){}
+    if(!['en','am','om'].includes(saved))saved='en';
+    selector.value=saved;
+    selector.addEventListener('change',()=>apply(selector.value));
+    observer=new MutationObserver(records=>{
+      observer.disconnect();
+      records.forEach(record=>{
+        if(record.type==='characterData')translateNode(record.target);
+        else record.addedNodes.forEach(translateNode);
+      });
+      observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+    });
+    apply(saved);
   });
+  window.__hlSetLanguage=apply;
 })();
 </script>
-<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script>
 <script>
 'use strict';
 const SUPABASE_URL = 'https://suucbnkxuivlqfnwpclr.supabase.co';
