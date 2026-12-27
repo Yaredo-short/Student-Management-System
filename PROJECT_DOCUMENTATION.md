@@ -88,7 +88,7 @@ School staff manage student records and connect each student to a class. Teacher
 Authorized staff record attendance. Attendance records are stored in Supabase and are retrieved for school dashboards and student/parent views according to the applicable permissions.
 
 ### Academic marks
-Teachers enter marks for the classes they are assigned to. The application retrieves and saves mark records in Supabase. Weighted totals depend on the configured module weights. Incomplete module results should remain pending rather than being treated as a completed total.
+Teachers enter marks for the classes they are assigned to. The application retrieves and saves mark records in Supabase. Weighted totals depend on the configured module weights. Incomplete module results should remain pending rather than being treated as a completed total. The Examination Result Analysis page also generates transparent, rule-based performance insights from aggregate statistics (for example, the completed-results average, results below 50%, pending marks, and missing registration sex values). These are decision-support rules, not a live generative-AI prediction.
 
 ### Online examinations
 The current examination workflow is designed around multiple-choice questions with four choices labelled A, B, C, and D. Staff can prepare an examination, add questions manually or import a paper for review, set the schedule, and publish it. Students can start an examination only when it is published, assigned to their class, and within its scheduled availability.
