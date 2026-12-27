@@ -893,9 +893,10 @@ tbody tr:hover td{background:#f8fbff}
 
 </head>
 <body>
+<div id="google_translate_element" aria-hidden="true"></div>
 <header><div id="dashboardMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><div class="head">
   <div class="school-brand"><img class="school-brand-logo" src="public/hidase-logo.png" alt="Hidase Lideta school logo"><div><h1>Hidase Lideta Secondary School</h1><p id="welcomeText">Student Management System · Academic Year 2019 E.C. / 2026</p></div></div>
-  <div class="toolbar"><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
+  <div class="toolbar"><label for="siteLanguageSelect" class="language-label">Language</label><select id="siteLanguageSelect" aria-label="Website language" title="Choose website language" class="site-language-select"><option value="en">English</option><option value="am">አማርኛ</option><option value="om">Afaan Oromoo</option></select><div id="staffProfileTools" class="profile-tools hidden"><img id="staffAvatar" class="staff-avatar hidden" alt="Staff profile picture"><span id="staffAvatarFallback" class="staff-avatar-fallback">🧑‍💼</span><div><strong id="staffDisplayName"></strong><br><button id="uploadStaffAvatar" type="button">Upload picture</button><input id="staffAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"><small id="avatarUploadMessage" aria-live="polite"></small></div></div><span id="rolePill" class="role-pill hidden"></span><button id="logoutButton" class="hidden" type="button">Log out</button></div>
 </div></header>
 
 <div id="loginOverlay" class="login-overlay"><img class="login-banner-image" src="/public/hidase-banner.png" alt="" aria-hidden="true"><div id="loginMotto" class="school-marquee"><span>EDUCATION FOR ALL (ትምህርት ለሁሉም!!)</span></div><button id="openLoginPortals" type="button">LOGIN</button><section id="portalSelectionPage" class="hidden" aria-label="Choose a school portal"><img src="/public/hidase-logo.png" alt="Hidase Lideta Secondary School logo"><h1>Hidase Lideta Secondary School</h1><p>Choose your portal to continue</p><div id="portalSelectionMount"></div><button id="backToSchoolHome" type="button">← Back to school home</button></section><div class="login-card">
@@ -1477,6 +1478,61 @@ tbody tr:hover td{background:#f8fbff}
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+.site-language-select{min-height:40px;max-width:155px;padding:8px 30px 8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#12356b;font-weight:700;font-size:14px}
+.language-label{font-size:13px;font-weight:700;color:var(--hl-muted,#475569)}
+#google_translate_element{position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;z-index:-1}
+.goog-te-banner-frame,.skiptranslate iframe{visibility:hidden!important;display:none!important}
+body{top:0!important}
+.goog-logo-link,.goog-te-gadget span{display:none!important}
+@media(max-width:700px){.site-language-select{max-width:125px;min-height:38px}.language-label{display:none}}
+</style>
+<script>
+function googleTranslateElementInit(){
+  if(window.google&&google.translate&&google.translate.TranslateElement){
+    new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,am,om',autoDisplay:false},'google_translate_element');
+    window.__hlGoogleTranslateReady=true;
+    if(window.__hlApplyLanguage) window.__hlApplyLanguage();
+  }
+}
+(function(){
+  var select;
+  function applyLanguage(){
+    select=select||document.getElementById('siteLanguageSelect');
+    if(!select)return;
+    var lang=select.value||'en';
+    if(lang==='en'){
+      var reset=document.querySelector('.goog-te-combo');
+      if(reset){reset.value='';reset.dispatchEvent(new Event('change'));}
+      document.documentElement.lang='en';
+      return;
+    }
+    var combo=document.querySelector('.goog-te-combo');
+    if(combo){
+      combo.value='en|'+lang;
+      combo.dispatchEvent(new Event('change'));
+      document.documentElement.lang=lang;
+    }else{
+      setTimeout(applyLanguage,350);
+    }
+  }
+  window.__hlApplyLanguage=applyLanguage;
+  document.addEventListener('DOMContentLoaded',function(){
+    select=document.getElementById('siteLanguageSelect');
+    if(!select)return;
+    try{
+      var saved=localStorage.getItem('hl_site_language');
+      if(saved&&['en','am','om'].includes(saved))select.value=saved;
+    }catch(e){}
+    select.addEventListener('change',function(){
+      try{localStorage.setItem('hl_site_language',select.value);}catch(e){}
+      applyLanguage();
+    });
+    if(select.value!=='en')setTimeout(applyLanguage,700);
+  });
+})();
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script>
 <script>
 'use strict';
 const SUPABASE_URL = 'https://suucbnkxuivlqfnwpclr.supabase.co';
