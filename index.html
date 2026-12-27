@@ -1443,6 +1443,11 @@ tbody tr:hover td{background:#f8fbff}
       <div class="card stat"><span class="stat-label">75% or above</span><strong id="analysisHigh">0</strong></div>
       <div class="card stat"><span class="stat-label">Above 50%</span><strong id="analysisAbove50">0</strong><small id="analysisAbove50Pct">0%</small></div>
     </div>
+    <section id="analysisInsights" style="margin:14px 0;border-left:4px solid #c58b45;background:#fff;padding:16px;border-radius:12px">
+      <h3 style="margin:0 0 6px;color:#12356b">Smart Performance Insights</h3>
+      <p class="hint" style="margin:0 0 8px">Aggregate-only guidance based on completed results. It does not display student names or IDs.</p>
+      <ul id="analysisInsightList" style="margin:0;padding-left:22px"><li>Refresh analysis to generate insights.</li></ul>
+    </section>
     <div id="adminViceGradeAnalysis" style="display:none;margin:14px 0"></div>
     <div class="toolbar" style="margin:14px 0;flex-wrap:wrap">
       <button id="analysisExportExcel" type="button">Export Excel (.xlsx)</button>
@@ -2266,6 +2271,30 @@ function updateAnalysisReportHeading(){
  if(title)title.textContent=(meta.semester==='1'?'1st':meta.semester==='2'?'2nd':'Selected')+' Semester Exam Result Analysis';
  return meta;
 }
+function buildAnalysisInsightMessages(data){
+ const insights=[];
+ const notAppeared=Math.max(0,data.registered-data.appeared);
+ if(data.complete===0){
+  insights.push('There are no complete weighted results in this selection. Do not interpret a class average until all required module marks are entered.');
+ }else{
+  const average=Number(data.average);
+  const band=average>=75?'strong':average>=50?'moderate':'below the expected level';
+  insights.push('The completed-results average is '+average.toFixed(1)+'%. Overall performance is '+band+' for this selected group.');
+  const lowPct=data.low/data.complete*100;
+  if(data.low>0)insights.push(data.low+' of '+data.complete+' complete results ('+lowPct.toFixed(1)+'%) are below 50%. Plan focused revision and follow-up support for the topics assessed.');
+  else insights.push('No completed result is below 50%. Continue reviewing learning progress and maintain the current support activities.');
+ }
+ if(data.pending>0)insights.push(data.pending+' student result(s) have partial marks. Complete the missing module entries before treating those results as final.');
+ if(notAppeared>0)insights.push(notAppeared+' registered student(s) have no mark recorded in this selected period. Confirm whether assessment marks are still awaiting entry.');
+ if(data.registeredSex.unknown>0)insights.push(data.registeredSex.unknown+' registration record(s) have no M/F value. Complete the missing registration details to improve aggregate gender reporting.');
+ return insights;
+}
+function renderAnalysisInsights(data){
+ const list=$('analysisInsightList');
+ if(!list)return;
+ const insights=buildAnalysisInsightMessages(data);
+ list.innerHTML=insights.map(item=>'<li style="margin:7px 0;line-height:1.45">'+esc(item)+'</li>').join('');
+}
 function renderExamAnalysis(){
  initExamAnalysisFilters();
  const data=buildExamAnalysis();if(!data)return;
@@ -2307,6 +2336,7 @@ function renderExamAnalysis(){
  set('analysisAppeared',data.appeared);set('analysisGenderAppeared','Male '+data.appearedSex.male+' · Female '+data.appearedSex.female+' · Not recorded '+data.appearedSex.unknown);
  set('analysisComplete',data.complete);set('analysisPending','Pending '+data.pending);set('analysisAverage',data.average===null?'—':data.average.toFixed(2)+'%');
  set('analysisLow',data.low+' ('+pct(data.low)+')');set('analysisMiddle',data.middle+' ('+pct(data.middle)+')');set('analysisHigh',data.high+' ('+pct(data.high)+')');set('analysisAbove50',data.above50);set('analysisAbove50Pct',pct(data.above50)+' of complete results');
+ renderAnalysisInsights(data);
  $('analysisMessage').textContent='';
  return data;
 }
@@ -2317,9 +2347,11 @@ function exportExamAnalysisExcel(){
  const semester=$('analysisSemester').value||'All semesters';
  const meta=analysisReportMetadata();
  const summary=[
-  ['1st Semester Exam Result Analysis'],['Hidase Lideta General Secondary School'],
+  ['Examination Result Analysis'],['Hidase Lideta General Secondary School'],
   ['Class',meta.className],['Teacher',meta.teacherName],
   ['A/year',year||'2019 E.C.'],['Semester',semester||'1'],
+  [],['Smart Performance Insights'],
+  ...buildAnalysisInsightMessages(data).map(message=>['Insight',message]),
   [],['Subject Teacher Signature','','Department Head Signature','','Vice Director Signature']
  ];
  const gradeRows=grade=>{const rows=data.rows.filter(r=>Number(r.grade)===grade&&r.program&&r.program!=='General');const out=[['GRADE '+grade+' — ALL DEPARTMENTS EXAM RESULT ANALYSIS'],['Each department is analysed separately; M=Male, F=Female, T=Total']];const sexCount=list=>[list.filter(r=>r.sex==='M').length,list.filter(r=>r.sex==='F').length,list.length];const depts=[...new Set(rows.map(r=>r.program))].sort();depts.forEach(dept=>{const list=rows.filter(r=>r.program===dept),appeared=list.filter(r=>r.appeared),complete=list.filter(r=>r.complete),groups=[list,appeared,complete.filter(r=>r.total<50),complete.filter(r=>r.total>=50&&r.total<75),complete.filter(r=>r.total>=75),complete.filter(r=>r.total>50)],labels=['Registered','Appeared','≤49%','50%–74%','≥75%','>50%'];const avg=complete.length?complete.reduce((sum,r)=>sum+r.total,0)/complete.length:'';const deptClassIds=new Set(classes.filter(c=>Number(c.grade)===grade&&c.program===dept).map(c=>c.id));const deptTeacherNames=[...new Set(teacherAssignments.filter(a=>deptClassIds.has(a.class_id)).map(a=>teacherProfiles.find(p=>p.id===a.teacher_id)?.full_name).filter(Boolean))];const deptTeacherLabel=deptTeacherNames.length?deptTeacherNames.join(', '):'Not assigned';out.push([],['DEPARTMENT',dept],['Assigned teacher',deptTeacherLabel],['Registered',list.length,'Appeared',appeared.length,'Complete',complete.length,'Pending',list.filter(r=>r.appeared&&!r.complete).length,'Average',avg===''?'':Number(avg.toFixed(2))]);out.push(labels.flatMap(label=>[label+' M',label+' F',label+' T']));out.push(groups.flatMap(g=>sexCount(g)));out.push(['by %',...groups.flatMap(g=>sexCount(g).map(n=>list.length?(n/list.length*100).toFixed(1)+'%':'0%'))]);});return out;};
