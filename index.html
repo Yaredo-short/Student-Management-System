@@ -2449,7 +2449,7 @@ async function loadStaffExams() {
     const cls = 'Grade ' + exam.grade + ' · ' + exam.section;
     const schedule = new Date(exam.starts_at).toLocaleString() + ' – ' + new Date(exam.ends_at).toLocaleString();
     const canManage = ['admin','teacher'].includes(currentRole); // staff_list_exams already scopes teachers to assigned classes.
-    const removeButton = canManage && Number(exam.attempt_count || 0) === 0
+    const removeButton = canManage
       ? ' <button type="button" class="danger" data-delete-exam="' + esc(exam.id) + '">Remove</button>' : '';
     const actions = (exam.status === 'draft'
       ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit schedule</button> <button type="button" data-publish-exam="' + esc(exam.id) + '">Publish</button> <button type="button" data-close-exam="' + esc(exam.id) + '">Close exam</button>'
@@ -2778,7 +2778,7 @@ $('examRows').addEventListener('click',async event=>{
   const close=event.target.closest('[data-close-exam]');
   const remove=event.target.closest('[data-delete-exam]');
   if(remove) {
-    if(!confirm('Remove this exam schedule and its questions permanently? This is allowed only when no student has started the exam.')) return;
+    if(!confirm('Remove this exam schedule and its questions permanently? Exams with student attempts cannot be removed because student answers and results must be preserved.')) return;
     remove.disabled=true;
     const {error}=await supabaseClient.rpc('staff_delete_exam',{p_exam_id:remove.dataset.deleteExam});
     if(error) { alert('Could not remove exam: '+error.message); remove.disabled=false; return; }
