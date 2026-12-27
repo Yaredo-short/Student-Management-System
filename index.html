@@ -2449,11 +2449,11 @@ async function loadStaffExams() {
     const cls = 'Grade ' + exam.grade + ' · ' + exam.section;
     const schedule = new Date(exam.starts_at).toLocaleString() + ' – ' + new Date(exam.ends_at).toLocaleString();
     const canManage = ['admin','teacher'].includes(currentRole); // staff_list_exams already scopes teachers to assigned classes.
-    const removeButton = canManage
-      ? ' <button type="button" class="danger" data-delete-exam="' + esc(exam.id) + '">Remove</button>' : '';
+    const removeButtons = canManage
+      ? ' <button type="button" class="danger" data-delete-exam-results="' + esc(exam.id) + '">Remove Results</button> <button type="button" class="danger" data-delete-exam="' + esc(exam.id) + '">Remove Exam</button>' : '';
     const actions = (exam.status === 'draft'
       ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit schedule</button> <button type="button" data-publish-exam="' + esc(exam.id) + '">Publish</button> <button type="button" data-close-exam="' + esc(exam.id) + '">Close exam</button>'
-      : exam.status === 'published' ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit schedule</button> <button type="button" data-close-exam="' + esc(exam.id) + '">Close exam</button>' : '<span class="hint">Closed</span>') + removeButton;
+      : exam.status === 'published' ? '<button type="button" data-manage-exam="' + esc(exam.id) + '">Manage questions</button> <button type="button" data-edit-exam="' + esc(exam.id) + '">Edit schedule</button> <button type="button" data-close-exam="' + esc(exam.id) + '">Close exam</button>' : '<span class="hint">Closed</span>') + removeButtons;
     return '<tr><td><b>' + esc(exam.title) + '</b><small style="display:block;color:#64748b">' + esc(exam.academic_year) + '</small></td><td>' + esc(cls) +
       '</td><td>' + esc(schedule) + '</td><td>' + esc(exam.duration_minutes) + ' min</td><td>' + esc(exam.question_count) +
       '</td><td>' + esc(exam.status.toUpperCase()) + '</td><td>' + actions + '</td></tr>';
@@ -2776,13 +2776,24 @@ $('examRows').addEventListener('click',async event=>{
   const edit=event.target.closest('[data-edit-exam]');
   const publish=event.target.closest('[data-publish-exam]');
   const close=event.target.closest('[data-close-exam]');
+  const removeResults=event.target.closest('[data-delete-exam-results]');
   const remove=event.target.closest('[data-delete-exam]');
+  if(removeResults) {
+    if(!confirm('Permanently remove ALL student attempts, submitted answers, scores and results for this exam? The exam schedule and all questions will remain. This cannot be undone.')) return;
+    removeResults.disabled=true;
+    const {data,error}=await supabaseClient.rpc('staff_delete_exam_results',{p_exam_id:removeResults.dataset.deleteExamResults});
+    if(error) { alert('Could not remove exam results: '+error.message); removeResults.disabled=false; return; }
+    $('examListMessage').textContent='Removed ' + Number(data||0) + ' student attempt(s). Exam and questions were kept.';
+    await loadStaffExams();
+    await loadStaffExamResults(removeResults.dataset.deleteExamResults);
+    return;
+  }
   if(remove) {
-    if(!confirm('Remove this exam schedule and its questions permanently? Exams with student attempts cannot be removed because student answers and results must be preserved.')) return;
+    if(!confirm('Permanently remove this exam and all its questions? If students have attempts, use Remove Results first.')) return;
     remove.disabled=true;
     const {error}=await supabaseClient.rpc('staff_delete_exam',{p_exam_id:remove.dataset.deleteExam});
     if(error) { alert('Could not remove exam: '+error.message); remove.disabled=false; return; }
-    $('examListMessage').textContent='Exam schedule and its questions removed.';
+    $('examListMessage').textContent='Exam and its questions removed.';
     if(activeQuestionExamId===remove.dataset.deleteExam) {
       activeQuestionExamId=null;
       $('examQuestionContext').textContent='Select an exam to manage questions.';
