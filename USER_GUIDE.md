@@ -77,7 +77,7 @@ A draft examination is not available to students. A published examination is ava
 4. If the score has been released, the score is displayed.
 5. If the result is hidden, the portal displays a hidden-result notice until staff release it.
 
-## 7. Student
+## 7. Examination Result Analysis\n\n1. Open **Exam Analysis** from the dashboard navigation.\n2. Select a class/subject, academic year, and semester, or keep the all-selection option where permitted.\n3. Choose **Refresh analysis**.\n4. Review the aggregate counts, completed-results average, and **Smart Performance Insights**.\n5. Export the report to Excel or print/save it as PDF.\n\nThe insight panel uses aggregate statistics and does not display student names or IDs. It provides rule-based guidance; it is not a live AI prediction. Incomplete marks remain pending and are not included in the completed-results average.\n\n## 8. Student
 
 Students should:
 - View their own profile and academic information.
@@ -90,7 +90,7 @@ Students should:
 
 Do not share a student password with another person.
 
-## 8. Parent
+## 9. Parent
 
 Parents should:
 - Sign in using the phone number and password provided by the school.
@@ -98,7 +98,7 @@ Parents should:
 - Check the available marks, attendance, and notifications.
 - Contact the school if a child is missing from the account or the information appears incorrect.
 
-## 9. Mobile use
+## 10. Mobile use
 
 - Use the compact menu button to open or close dashboard navigation.
 - Select a section from the menu.
@@ -106,7 +106,7 @@ Parents should:
 - Use the page's save or submit action and wait for the confirmation message.
 - Avoid using a shared or public device for sensitive student information.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Problem | What to check |
 |---|---|
