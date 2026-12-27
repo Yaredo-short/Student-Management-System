@@ -1651,15 +1651,17 @@ tbody tr:hover td{background:#f8fbff}
       "No students found.":"Barataan hin argamne.","No marks recorded in the database yet.":"Kuusaa deetaa keessatti qabxiin ammatti hin galmoofne."
     }
   };
-  const originalNodes=new WeakMap(), originalAttrs=new WeakMap();
+  const originalNodes=new WeakMap(), originalAttrs=new WeakMap(), appliedNodes=new WeakMap();
   let active='en', observer=null;
   function translateNode(node){
     if(node.nodeType===Node.TEXT_NODE){
-      if(!originalNodes.has(node)) originalNodes.set(node,node.nodeValue);
+      const previous=appliedNodes.get(node);
+      if(!originalNodes.has(node) || (previous!==undefined && node.nodeValue!==previous)) originalNodes.set(node,node.nodeValue);
       const original=originalNodes.get(node), trimmed=original.trim();
       const translated=dictionaries[active]&&dictionaries[active][trimmed];
       if(translated!==undefined) node.nodeValue=original.replace(trimmed,translated);
       else if(active==='en') node.nodeValue=original;
+      appliedNodes.set(node,node.nodeValue);
       return;
     }
     if(node.nodeType!==Node.ELEMENT_NODE)return;
