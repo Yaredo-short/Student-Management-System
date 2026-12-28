@@ -1230,6 +1230,12 @@ tbody tr:hover td{background:#f8fbff}
   <section id="accounts" class="panel">
     <h2>Account & Password Management</h2>
     <p class="hint">Admin only. Create teacher accounts, search accounts and reset passwords. Existing passwords are never displayed.</p>
+    <section style="background:#fff7ed;border:1px solid #fed7aa;margin:12px 0;padding:14px;border-radius:12px">
+      <h3 style="margin-top:0;color:#9a3412">Set initial student passwords</h3>
+      <p class="hint">Creates temporary passwords for active Grade 11 and Grade 12 students, except Grade 11 B and C Web Design &amp; Development. Password format: first name with initial capital + @123. Students must change the password after their first login. Passwords are never displayed or logged.</p>
+      <div class="toolbar"><button id="bulkStudentPasswordButton" type="button">Set initial passwords</button></div>
+      <p id="bulkStudentPasswordMessage" class="hint" aria-live="polite">Run this while signed in as the School Administrator.</p>
+    </section>
     <section style="background:#f8fbff;border:1px solid #dbeafe;margin:12px 0">
       <h3 style="margin-top:0;color:#12356b">Add a new teacher</h3>
       <p class="hint">Create the teacher's login and school profile here. After saving, use Teacher assignments to give the teacher access to classes.</p>
@@ -3140,6 +3146,74 @@ $('createViceDirectorForm').addEventListener('submit', async (event) => {
     await loadAccountManagement();
   }catch(error){$('createViceDirectorMessage').textContent='Could not create Vice Director: '+error.message;}
   finally{button.disabled=false;button.textContent='Create Vice Director';}
+});
+$('bulkStudentPasswordButton').addEventListener('click', async () => {
+  if (currentRole !== 'admin') return alert('Only the School Administrator can set student passwords.');
+  const button = $('bulkStudentPasswordButton');
+  const message = $('bulkStudentPasswordMessage');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Preparing student list...';
+  message.textContent = 'Refreshing active student and class records...';
+  try {
+    await loadClasses();
+    await loadStudents();
+    const eligible = students.filter((student) => {
+      if (!student.isActive) return false;
+      const cls = classes.find((item) => item.id === student.classId);
+      if (!cls || ![11, 12].includes(Number(cls.grade))) return false;
+      const excluded = Number(cls.grade) === 11 &&
+        ['B', 'C'].includes(String(cls.section).trim().toUpperCase()) &&
+        String(cls.program || '').toLowerCase().includes('web design');
+      return !excluded;
+    });
+    const prepared = eligible.map((student) => {
+      const firstName = String(student.name || '').trim().split(/\\s+/)[0] || '';
+      const password = firstName ? firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase() + '@123' : '';
+      return { student, password };
+    });
+    const skipped = prepared.filter((item) => item.password.length < 8 || item.password.length > 72);
+    const ready = prepared.filter((item) => item.password.length >= 8 && item.password.length <= 72);
+    if (!ready.length) throw new Error('No eligible students have a first name that meets the required password length (8–72 characters).');
+    const confirmed = confirm(
+      'Set temporary passwords for ' + ready.length + ' eligible students?\\n\\n' +
+      'Skipped because the generated password is shorter than 8 characters or invalid: ' + skipped.length + '.\\n' +
+      'Grade 11 B and C Web Design & Development will be excluded.\\n\\n' +
+      'Students must change their password after first login. Continue?'
+    );
+    if (!confirmed) {
+      message.textContent = 'No passwords were changed.';
+      return;
+    }
+    let succeeded = 0;
+    const failed = [];
+    for (let i = 0; i < ready.length; i++) {
+      const { student, password } = ready[i];
+      try {
+        const { data, error } = await supabaseClient.rpc('student_portal_set_password', {
+          p_student_code: student.id,
+          p_password: password
+        });
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        if (!result || result.ok !== true) throw new Error(result?.message || 'Password setup was not confirmed.');
+        succeeded++;
+      } catch (error) {
+        failed.push(student.id + ': ' + (error.message || 'Unknown error'));
+      }
+      if ((i + 1) % 5 === 0 || i + 1 === ready.length) {
+        message.textContent = 'Processing ' + (i + 1) + ' of ' + ready.length + '... Successfully set: ' + succeeded + '.';
+      }
+    }
+    const skippedText = skipped.length ? ' Skipped short/invalid names: ' + skipped.length + '.' : '';
+    const failedText = failed.length ? ' Failed: ' + failed.length + ' (' + failed.slice(0, 8).join('; ') + (failed.length > 8 ? '; ...' : '') + ').' : '';
+    message.textContent = 'Finished. Passwords successfully set: ' + succeeded + ' of ' + ready.length + '.' + skippedText + failedText + ' No passwords were displayed.';
+  } catch (error) {
+    message.textContent = 'Could not set initial student passwords: ' + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Set initial passwords';
+  }
 });
 $('createTeacherForm').addEventListener('submit', async (event) => {
   event.preventDefault();
