@@ -921,7 +921,7 @@ tbody tr:hover td{background:#f8fbff}
     <h3 id="staffLoginHeading" style="margin:0 0 8px;color:#12356b">Staff Login</h3>
     <p id="staffLoginHint" class="hint">Sign in with your registered account email and password.</p>
     <form id="loginForm">
-      <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required>
+      <label for="loginEmail">Email address</label><input id="loginEmail" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
       <button id="loginButton" type="submit">Login</button><button id="staffForgotPassword" type="button" class="forgot-password-link">Forgot password?</button><p id="loginMessage" aria-live="polite"></p>
     </form>
@@ -4487,7 +4487,7 @@ $('loginForm').addEventListener('submit', async (event) => {
   $('loginButton').disabled = true; $('loginButton').textContent = 'Signing in...'; $('loginMessage').textContent = '';
   try {
     const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email: $('loginEmail').value.trim(), password: $('loginPassword').value
+      email: $('loginEmail').value.trim().toLowerCase(), password: $('loginPassword').value
     });
     if (error) throw error;
     await loadProfile(data.session);
