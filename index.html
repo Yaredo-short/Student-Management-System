@@ -2251,7 +2251,7 @@ function downloadMarksExcel(){
  const result=getSelectedClassMarks();if(!result)return;const {cls,weights,rows}=result,count=weights.length||3;
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',headers=Array.from({length:count},(_,i)=>'Module '+(i+1)+(weights[i]?' ('+weights[i].weight_percent+'%)':''));
  const data=[['Hidase Lideta Secondary School'],['Student Marks Report','Academic Year 2019 E.C. / 2026'],['Class',classLabel(cls)],['Student ID','Student Name',...headers,'Weighted Total /100'],...rows.map(r=>[r.id,r.name,...r.modules.map(v=>v??''),r.total==null?'':Number(r.total).toFixed(2)])];
- const blob=new Blob(['\\uFEFF'+data.map(row=>row.map(quote).join(',')).join('\\r\\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+ const blob=new Blob(['\\uFEFF'+data.map(row=>row.map(quote).join(',')).join('\\r\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='Hidase_Lideta_Grade_'+cls.grade+'_'+cls.program.replace(/[^a-z0-9]+/gi,'_')+'_'+cls.section+'_Marks_2019.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
  $('bulkMarksMessage').textContent='Excel-compatible marks file exported. Open the CSV file in Microsoft Excel.';
 }
@@ -3168,7 +3168,7 @@ $('bulkStudentPasswordButton').addEventListener('click', async () => {
       return !excluded;
     });
     const prepared = eligible.map((student) => {
-      const firstName = String(student.name || '').trim().split(/\\s+/)[0] || '';
+      const firstName = String(student.name || '').trim().split(/\s+/)[0] || '';
       const password = firstName ? firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase() + '@123' : '';
       return { student, password };
     });
@@ -3176,9 +3176,9 @@ $('bulkStudentPasswordButton').addEventListener('click', async () => {
     const ready = prepared.filter((item) => item.password.length >= 8 && item.password.length <= 72);
     if (!ready.length) throw new Error('No eligible students have a first name that meets the required password length (8–72 characters).');
     const confirmed = confirm(
-      'Set temporary passwords for ' + ready.length + ' eligible students?\\n\\n' +
-      'Skipped because the generated password is shorter than 8 characters or invalid: ' + skipped.length + '.\\n' +
-      'Grade 11 B and C Web Design & Development will be excluded.\\n\\n' +
+      'Set temporary passwords for ' + ready.length + ' eligible students?\n\n' +
+      'Skipped because the generated password is shorter than 8 characters or invalid: ' + skipped.length + '.\n' +
+      'Grade 11 B and C Web Design & Development will be excluded.\n\n' +
       'Students must change their password after first login. Continue?'
     );
     if (!confirmed) {
