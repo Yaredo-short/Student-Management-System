@@ -3186,6 +3186,7 @@ $('bulkStudentPasswordButton').addEventListener('click', async () => {
       return;
     }
     let succeeded = 0;
+    let alreadyHadPassword = 0;
     const failed = [];
     for (let i = 0; i < ready.length; i++) {
       const { student, password } = ready[i];
@@ -3197,7 +3198,8 @@ $('bulkStudentPasswordButton').addEventListener('click', async () => {
         if (error) throw error;
         const result = Array.isArray(data) ? data[0] : data;
         if (!result || result.ok !== true) throw new Error(result?.message || 'Password setup was not confirmed.');
-        succeeded++;
+        if (result.skipped === true) alreadyHadPassword++;
+        else succeeded++;
       } catch (error) {
         failed.push(student.id + ': ' + (error.message || 'Unknown error'));
       }
@@ -3206,8 +3208,9 @@ $('bulkStudentPasswordButton').addEventListener('click', async () => {
       }
     }
     const skippedText = skipped.length ? ' Skipped short/invalid names: ' + skipped.length + '.' : '';
+    const existingText = alreadyHadPassword ? ' Skipped because a password already exists: ' + alreadyHadPassword + '.' : '';
     const failedText = failed.length ? ' Failed: ' + failed.length + ' (' + failed.slice(0, 8).join('; ') + (failed.length > 8 ? '; ...' : '') + ').' : '';
-    message.textContent = 'Finished. Passwords successfully set: ' + succeeded + ' of ' + ready.length + '.' + skippedText + failedText + ' No passwords were displayed.';
+    message.textContent = 'Finished. New passwords set: ' + succeeded + '.' + existingText + skippedText + failedText + ' Existing passwords were kept unchanged.';
   } catch (error) {
     message.textContent = 'Could not set initial student passwords: ' + error.message;
   } finally {
